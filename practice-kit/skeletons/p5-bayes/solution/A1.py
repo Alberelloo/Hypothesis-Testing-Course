@@ -13,6 +13,10 @@ from pathlib import Path
 
 import pandas as pd
 
+# Порог расхождения «сумма Миллера / квадратура». В выводе — утверждение о пороге, а не само число: последние знаки
+# разности почти равных величин — плавающий FP-шум платформы, а тетрадь сборки должна быть побайтно воспроизводима.
+QUAD_GAP_TOL = 1e-9
+
 # %% Очистка журнала: три правила, симметричные группам
 
 NUMBERS = (
@@ -132,10 +136,11 @@ p_final_flat = publish("p_final_flat", sens[("момент решения", "п�
 p_final_weak = publish("p_final_weak", sens[("момент решения", "слабый")]["p_exact"], "f4")
 p_final_strong = publish("p_final_strong", sens[("момент решения", "сильный")]["p_exact"], "f4")
 max_quad_gap = float((exact_table["P(B > A) квадратура"] - exact_table["P(B > A) точно"]).abs().max())
+quad_gap_ok = bool(max_quad_gap <= QUAD_GAP_TOL)
 print(f"A1: P(B > A) — ранний срез: плоский {format_number(p_early_flat, 'f4')}, слабый {format_number(p_early_weak, 'f4')}, "
       f"сильный {format_number(p_early_strong, 'f4')}; момент решения: {format_number(p_final_flat, 'f4')}, "
       f"{format_number(p_final_weak, 'f4')}, {format_number(p_final_strong, 'f4')}; максимум расхождения сумма/квадратура "
-      f"{max_quad_gap:.2e}")
+      f"{'не выше' if quad_gap_ok else 'выше'} 1e-9 — {'точность сетки' if quad_gap_ok else 'сетка слишком груба'}")
 
 # %% Монте-Карло и его стандартная ошибка
 

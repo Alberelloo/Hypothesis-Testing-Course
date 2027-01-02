@@ -8,7 +8,8 @@ srm_consistent           — хи-квадрат и p-value сплита по ф
 slices_match_key         — счётчики момента решения совпадают с ключом; конверсии — из счётчиков; ранний срез — часть
                            момента решения; счётчики не зависят от порядка строк журнала.
 exact_vs_quadrature      — сумма Миллера верна на аналитических примерах; потери симметричны: L(B) − L(A) = E[θ_B] − E[θ_A];
-                           квадратура сходится с суммой; апостериор — Beta(a + x, b + n − x) при каждом приоре.
+                           квадратура сходится с суммой на пороге вывода части 3 (QUAD_GAP_TOL = 1e-9; сам зазор — FP-шум,
+                           поэтому печатается утверждение о пороге); апостериор — Beta(a + x, b + n − x) при каждом приоре.
 mc_within_mcse           — MCSE по формулам; Монте-Карло в пределах 4 MCSE от точного расчёта по вероятности и потерям;
                            число сэмплов — не меньше требуемого под MCSE.
 same_decision_matches_key — потери в рублях и доли порога — из точных потерь; решение по правилу потерь — сравнение
@@ -55,8 +56,9 @@ assert abs((expected_loss_sum(flat_early["a_post_a"], flat_early["b_post_a"], fl
             - expected_loss_sum(flat_early["a_post_b"], flat_early["b_post_b"], flat_early["a_post_a"], flat_early["b_post_a"]))
            - (beta_mean(flat_early["a_post_a"], flat_early["b_post_a"]) - beta_mean(flat_early["a_post_b"], flat_early["b_post_b"]))) < 1e-12, \
     "exact_vs_quadrature: L(B) − L(A) не равна разности апостериорных средних E[θ_A] − E[θ_B]"
-assert max_quad_gap < 1e-4 and float((exact_table["потери квадратура"] - exact_table["потери точно"]).abs().max()) < 1e-6, \
-    "exact_vs_quadrature: квадратура не сошлась с суммой"
+assert QUAD_GAP_TOL == 1e-9 and quad_gap_ok is True \
+    and float((exact_table["потери квадратура"] - exact_table["потери точно"]).abs().max()) < 1e-6, \
+    "exact_vs_quadrature: квадратура не сошлась с суммой на пороге 1e-9 (как в выводе части 3)"
 for (slice_name, prior_name), row in sens.items():
     n_a, x_a, n_b, x_b = next(s[1:] for s in SLICES if s[0] == slice_name)
     a0, b0 = PRIORS[prior_name]

@@ -238,3 +238,27 @@ def test_i13_stop_phrases(built):
     for p in list((SKEL / "text").glob("*.md")) + list((SKEL / "rubrics").glob("*.md")):
         t = p.read_text(encoding="utf-8")
         assert not [x for x in STOP_COMMON if x in t], p.name
+
+
+def test_i14_platform_stable_outputs():
+    """I14 (v1.1): формат `.Ne`/`.Ng` в эталонах — только для точных плановых констант (белый список `{eps_theta:.3e}`);
+    разности почти равных величин (зазор сумма/квадратура) печатаются пороговым утверждением, а не числом."""
+    allowed = {"{eps_theta:.3e}"}
+    for step in STEPS:
+        src = (SKEL / "solution" / f"{step}.py").read_text(encoding="utf-8")
+        fragile = re.findall(r"\{[^{}]*:\.\d+[eEgG][^{}]*\}", src)
+        assert not [f for f in fragile if f not in allowed], (step, fragile)
+    a1 = (SKEL / "solution" / "A1.py").read_text(encoding="utf-8")
+    assert "QUAD_GAP_TOL = 1e-9" in a1 and "quad_gap_ok = bool(max_quad_gap <= QUAD_GAP_TOL)" in a1
+    assert "max_quad_gap:.2e" not in a1
+    chk = (SKEL / "check" / "A1.py").read_text(encoding="utf-8")
+    assert "QUAD_GAP_TOL == 1e-9" in chk and "quad_gap_ok is True" in chk
+
+
+def test_i14_canonical_outputs(built):
+    """I14: в канонической тетради зазор сумма/квадратура — утверждением «не выше 1e-9 — точность сетки», не числом `e-11`."""
+    streams = ["".join(o.get("text", "")) for c in built["nb"]["cells"] if c["cell_type"] == "code"
+               for o in c.get("outputs", []) if o.get("output_type") == "stream"]
+    gap = [t for t in streams if "максимум расхождения сумма/квадратура" in t]
+    assert len(gap) == 1 and "максимум расхождения сумма/квадратура не выше 1e-9 — точность сетки" in gap[0]
+    assert not re.search(r"\d\.\d\de-1[01]", gap[0])
