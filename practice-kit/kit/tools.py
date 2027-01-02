@@ -541,3 +541,50 @@ def apply_decision_rule(primary: dict[str, float | tuple[float, float]], ni: dic
     """
     primary_ok = primary["p_value"] < alpha and primary["ci"][0] > 0.0
     return "rollout" if primary_ok and ni["proven"] else "hold"
+
+
+# ---- PF-3-1: типизированные инструменты П3 (в преамбуле только у кейсов на скелете p3-offline).
+# P3-01 §10.1: новый блок после блока П2; существующие сегменты и их байты не меняются.
+
+
+def power_at_volume(n_a: int, n_b: int, p_pool: float, delta: float, alpha: float = 0.05) -> float:
+    """Мощность двустороннего z-теста двух долей при заданных объёмах групп и истинном эффекте delta (B − A).
+
+    Нормальная аппроксимация: мощность = Φ(delta/SE − z_{1−α/2}) + Φ(−delta/SE − z_{1−α/2}), где SE —
+    стандартная ошибка разности долей по объединённой доле p_pool при объёмах n_a и n_b. Второе слагаемое —
+    дальний хвост: при мощности около плановой он мал, а при delta = 0 функция возвращает уровень значимости.
+    """
+    se = math.sqrt(p_pool * (1.0 - p_pool) * (1.0 / n_a + 1.0 / n_b))
+    z_crit = _NORM.inv_cdf(1.0 - alpha / 2.0)
+    shift = delta / se
+    return _NORM.cdf(shift - z_crit) + _NORM.cdf(-shift - z_crit)
+
+
+def psi_balance(shares_a: list[float], shares_b: list[float]) -> float:
+    """Устойчивость состава групп (PSI): сумма по категориям (p_b − p_a)·ln(p_b/p_a).
+
+    Доли категорий признака до воздействия в группах A и B — списки одной длины в одном порядке; категория
+    с нулевой долей в любой группе пропускается. Порог PSI — константа метода, а не результат.
+    """
+    value = 0.0
+    for p_a, p_b in zip(shares_a, shares_b):
+        if p_a > 0.0 and p_b > 0.0:
+            value += (p_b - p_a) * math.log(p_b / p_a)
+    return value
+
+
+from typing import Literal
+
+
+def apply_decision_rule_payback(primary: dict[str, float | tuple[float, float]], ni: dict[str, float | bool],
+                                 breakeven: float, alpha: float) -> Literal["rollout", "hold"]:
+    """Правило решения из плана с порогом окупаемости: код "rollout" или "hold".
+
+    Выкатываем, только если по основной метрике эффект значим (двусторонний p-value ниже alpha), его
+    доверительный интервал лежит выше нуля и нижняя граница не ниже порога окупаемости `breakeven` —
+    минимального эффекта, при котором запуск оправдан, — а по контрольной метрике неухудшение доказано
+    (верхняя граница одностороннего интервала не выше границы плана). Иначе — не выкатываем; причину называет отчёт.
+    """
+    primary_ok = primary["p_value"] < alpha and primary["ci"][0] > 0.0
+    payback_ok = primary["ci"][0] >= breakeven
+    return "rollout" if primary_ok and payback_ok and ni["proven"] else "hold"

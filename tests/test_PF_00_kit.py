@@ -20,7 +20,8 @@ SKEL = KIT / "skeletons" / "p1-clt-delta"
 
 TOOL_NAMES = ("sample_size", "_diff_props", "z_test_props", "ni_test", "z_test_means",
               "apply_decision_rule", "format_number", "var_ratio_delta", "RatioStats",
-              "ratio_delta_stats", "effect_estimate")
+              "ratio_delta_stats", "effect_estimate", "power_at_volume", "psi_balance",
+              "apply_decision_rule_payback")
 
 
 def _reasons(report):

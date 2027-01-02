@@ -56,7 +56,8 @@ def test_pf21_block_has_five_defs():
     assert src.count("# ---- PF-2-1: типизированные копии инструментов каркаса p2-checkout") == 1
     i = src.index("# ---- PF-2-1")
     assert i > src.index("# ---- P1-09")
-    block = src[i:]
+    j = src.find("\n# ---- PF-3-1", i + 1)       # PF-3-1: блок PF-2-1 кончается перед следующим блоком
+    block = src[i:j] if j != -1 else src[i:]
     names = re.findall(r"(?m)^def ([A-Za-z_]\w*)\(", block)
     assert names == list(FIVE), names
     assert re.search(r"(?m)^class ", block) is None
@@ -158,5 +159,6 @@ def test_p2_tools_typed_segments():
         assert "-> " in __import__("inspect").getsource(getattr(T, name)), name
     # в сегменте PF-2-1 нет новых имён верхнего уровня, кроме пяти функций
     block = TOOLS.read_text(encoding="utf-8").split("# ---- PF-2-1", 1)[1]
+    block = block.split("\n# ---- PF-3-1", 1)[0]     # до следующего блока (PF-3-1)
     top_defs = re.findall(r"(?m)^(?:def|class) ([A-Za-z_]\w*)", block)
     assert top_defs == list(FIVE), top_defs
