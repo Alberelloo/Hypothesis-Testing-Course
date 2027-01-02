@@ -303,7 +303,7 @@ def test_l02_02a_05_boundaries_and_q17_alias():
     changed = subprocess.check_output(['git', 'diff', '--name-only', BASE], cwd=ROOT).decode('utf-8').splitlines()
     untracked = subprocess.check_output(['git', 'ls-files', '--others', '--exclude-standard'], cwd=ROOT).decode('utf-8').splitlines()
     allowed = {REL, 'tests/l0201_registry.json', 'tests/p106_registry.json', 'tests/test_Q17.py', 'tests/test_ENV01.py',
-               'tests/test_L02_02a.py', 'reports/coder-L02-02a.md'}
+               'tests/test_L02_02a.py', 'reports/coder-L02-02a.md', 'reports/tester-L02-02a.md'}
     allowed |= {f'tests/test_L02_01{s}.py' for s in 'abcdefgh'}
     extra = [f for f in changed + untracked if f not in allowed and not f.startswith('specs/L02-02') and not f.startswith('reports/orchestrator-') and f != 'IMPROVEMENT-BACKLOG.md']
     assert extra == [], extra
