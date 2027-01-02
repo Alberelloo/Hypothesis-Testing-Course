@@ -2,6 +2,6 @@
   "schema": "practice-review/1",
   "case": "p4-sequential-ecom",
   "version": 1,
-  "reviewer": "AI-ревьюер (glm-5.4), ENV-54: PASS с замечаниями — сборка воспроизводима в Docker, ключ не утёк, проверки работают; числа без вывода и прочие замечания перечислены в reports/review-practices.md; PF-4-2: каркас p4-sequential /4 — пять шагов L1→D1→A1→K1→K2, тексты, canonical seed 7300",
-  "notebook_sha256": "fb9b894ef03c12d2633d69bd3a557438199f1f7059ac3780f04283a9f0b4750d"
+  "reviewer": "AI-ревьюер (glm-5.4), ENV-54: PASS с замечаниями — сборка воспроизводима в Docker, ключ не утёк, проверки работают; числа без вывода и прочие замечания перечислены в reports/review-practices.md; PF-4-2: каркас p4-sequential /4 — пять шагов L1→D1→A1→K1→K2, тексты, canonical seed 7300; PF-4-5: student-тексты P4-01 v1.1 — без цифр вне кода",
+  "notebook_sha256": "0456b00f3fad1335ccb8aa59771ee5c13dd1b23320722209336406a55b207e1c"
 }

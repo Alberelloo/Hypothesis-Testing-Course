@@ -125,7 +125,7 @@ PF: dict[str, Expect] = {
                "apply_decision_rule", "format_number", "gst_boundaries", "msprt_log_lambda",
                "msprt_radius", "always_valid_p", "apply_decision_rule_sequential"),
         extra_rubrics=("rubrics/decide.md",), numbers_count=188,
-        student_sha="f37315a296f273506158bb2b09f85dae7000eaec57361bb5adc8621da8a3b5de",
+        student_sha="575f971ed477c39fe1cb90b4798f9cf9640e6650b70b423b401967d56362c473",
         truth_sha="7064dacf2b132caff9bad740eab9c4bc6afae853662edfa7fd57f310fde1f634",
         figure_count=1, html_tables=25, baseline="tests/p4_02_baseline.py"),   # 25 <table в HTML; display_data таблиц 19
 }

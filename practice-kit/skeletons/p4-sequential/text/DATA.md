@@ -1,11 +1,11 @@
 # Данные
 
-Три таблицы и план — те же, что в П2 и П3; лог длиннее окна плана.
+Три таблицы и план — те же, что в двух предыдущих практиках; лог длиннее окна плана.
 
 | Файл | Строки | Что внутри |
 |---|---|---|
 | `data/assignments.csv` | одна на пользователя | `user_id`, `group` (A/B), `platform` |
-| `data/sessions.csv` | одна на сессию | `user_id`, `session_id`, `date`, `group`, `order` (0/1), `revenue`, `payment_error` (0/1) |
+| `data/sessions.csv` | одна на сессию | `user_id`, `session_id`, `date`, `group`, `order` (`0` — нет, `1` — да), `revenue`, `payment_error` (`0` — нет, `1` — да) |
 | `data/orders.csv` | одна на заказ | `session_id`, `user_id`, `revenue`, `group` |
 | `data/plan.json` | — | параметры плана и правило решения (словарь ниже) |
 
