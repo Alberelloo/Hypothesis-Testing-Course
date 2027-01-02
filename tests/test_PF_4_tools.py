@@ -85,10 +85,11 @@ def test_pf41_annotations():
 def test_pf41_tool_names():
     """(в) S.tool_names() кончается пятью именами; test_PF_00_kit.TOOL_NAMES равен и длина 19."""
     names = S.tool_names()
-    assert names[-26:-21] == P4_NAMES      # PF-5-1: после П4 добавлен блок П5 (21 имя)
+    k4 = names.index(P4_NAMES[0])         # PF-6-1: хвост tool_names сдвинут
+    assert names[k4:k4 + 5] == P4_NAMES
     import test_PF_00_kit as K00
     assert K00.TOOL_NAMES == names
-    assert len(K00.TOOL_NAMES) == 40
+    assert len(K00.TOOL_NAMES) == 53      # PF-6-1: +13 имён П6
 
 
 def test_gst_boundaries_anchors():

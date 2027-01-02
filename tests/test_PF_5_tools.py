@@ -49,7 +49,7 @@ def test_pf51_block_has_21_defs():
     i = src.index(hdr)
     assert i > src.index("# ---- PF-4-1")
     block = _block()
-    assert src.endswith(block)
+    assert src[i + len(block):].startswith("\n# ---- PF-6-1")   # PF-6-1: блок П5 теперь перед П6
     names = re.findall(r"(?m)^def ([A-Za-z_]\w*)\(", block)
     assert names == list(P5_NAMES), names
     assert re.search(r"(?m)^class ", block) is None
@@ -112,10 +112,11 @@ def test_pf51_signatures():
 def test_pf51_tool_names():
     """(в) S.tool_names() кончается 21 именем П5; TOOL_NAMES равен и длина 40."""
     names = S.tool_names()
-    assert names[-21:] == P5_NAMES
+    k5 = names.index(P5_NAMES[0])
+    assert names[k5:k5 + 21] == P5_NAMES   # PF-6-1: после П5 добавлен блок П6 (13 имён)
     import test_PF_00_kit as K00
     assert K00.TOOL_NAMES == names
-    assert len(K00.TOOL_NAMES) == 40
+    assert len(K00.TOOL_NAMES) == 53
 
 
 def test_beta_ix_anchors():

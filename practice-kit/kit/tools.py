@@ -931,3 +931,305 @@ def decide_by_plan(loss_ok: bool, ni: dict[str, float | bool]) -> Literal["rollo
     одностороннего интервала не выше границы плана. Иначе — не выкатываем; причину называет отчёт.
     """
     return "rollout" if loss_ok and ni["proven"] else "hold"
+
+
+# ---- PF-6-1: типизированные инструменты П6 (в преамбуле только у кейсов на скелете p6-cluster).
+# Числа П6 печатаются через format_number_p6 и публикуются через publish_p6 (без минус-нуля, I14);
+# общий format_number/publish не меняются — сборки П1–П5 байт-в-байт.
+from typing import Sequence
+import math as _math
+
+
+def format_number_p6(value: float | int | str | Sequence[float], fmt: str) -> str:
+    """Число → текст тетради П6 по формату реестра: один формат для numbers.json и плейсхолдеров «n.<ключ>».
+
+    Копия типизированного `format_number` (PF-2-1) с одним расхождением — `fixed`: число, округлённое до нуля,
+    знака не несёт («-0.00» не печатается, I14). Общий `format_number` не меняется: его тексты — в сборках П1–П5
+    (байт-в-байт), поэтому в П6 шаги печатают числа только через `format_number_p6`.
+
+    `int` — целое; `f<d>` — `d` знаков после запятой; `p<d>` — p-value с `<d>` значащими цифрами, ниже порога —
+    «<порог»; `pp<d>`, `pct<d>` — ×100 с единицей (процентные пункты, проценты) и `d` знаками; `ci:<формат>` —
+    интервал «[a; b]»; `decision` — текст правила плана; `str` — как есть; `rub<d>` — рубли с `d` знаками
+    и пробелом между разрядами.
+    """
+    def fixed(x: float, digits: int) -> str:
+        text = f"{x:.{digits}f}"
+        return text[1:] if text.startswith("-") and float(text) == 0.0 else text
+
+    if fmt == "str":
+        return str(value)
+    if fmt == "decision":
+        return DECISION_TEXT[str(value)]
+    if fmt == "int":
+        return str(int(round(float(value))))
+    if fmt.startswith("ci:"):
+        inner, unit = fmt[3:], ""
+        if inner.startswith("pp"):            # единица — одна на весь интервал
+            inner, unit = inner[2:], " п.п."
+        elif inner.startswith("pct"):
+            inner, unit = inner[3:], " %"
+        parts = [fixed(p * 100.0, int(inner)) if unit else fixed(p, int(inner[1:])) for p in value]
+        return "[" + "; ".join(parts) + "]" + unit
+    if fmt.startswith("pp"):
+        return fixed(float(value) * 100.0, int(fmt[2:])) + " п.п."
+    if fmt.startswith("pct"):
+        return fixed(float(value) * 100.0, int(fmt[3:])) + " %"
+    if fmt.startswith("rub"):
+        return f"{float(value):,.{int(fmt[3:])}f}".replace(",", " ") + " ₽"
+    if fmt.startswith("p"):
+        digits = int(fmt[1:])
+        floor = 10.0 ** (-digits)
+        if 0.0 < float(value) < floor:
+            return "<" + format_number_p6(floor, f"f{digits}")
+        return f"{float(value):.{digits}g}"
+    if fmt.startswith("f"):
+        return fixed(float(value), int(fmt[1:]))
+    raise ValueError(f"формат {fmt!r}: допустимы int, f<d>, p<d>, pp<d>, pct<d>, rub<d>, ci:<формат>, decision, str")
+
+
+def publish_p6(key: str, value: float | int | str | Sequence[float], fmt: str = "f4", kind: str = "output"
+               ) -> float | int | str | Sequence[float]:
+    """Публикует число П6 в реестр тетради и возвращает исходное значение — как `publish` из хвоста преамбулы,
+    но текст числа считает `format_number_p6` (без минус-нуля, I14). `publish` и `REGISTRY` — из хвоста преамбулы:
+    общий `publish` не меняется (сборки П1–П5 байт-в-байт), в шагах П6 вызывается только `publish_p6`."""
+    publish(key, value, fmt, kind)
+    REGISTRY[key]["text"] = format_number_p6(value, fmt)
+    return value
+
+
+def cluster_summary(sizes: Sequence[float]) -> dict[str, float | int]:
+    """Сводка размеров кластеров по одному числу на кластер (сеанс на пользователя, заказы на магазин).
+
+    n_clusters — число кластеров; m_bar — средний размер; cv — коэффициент вариации размеров (стандартное
+    отклонение с делителем на число кластеров, делённое на среднее — так же, как в формуле дизайн-эффекта);
+    min, max — крайние размеры.
+    """
+    arr = [float(s) for s in sizes]
+    if not arr:
+        raise ValueError("cluster_summary: пустая последовательность размеров")
+    g = len(arr)
+    m_bar = sum(arr) / g
+    sd = _math.sqrt(sum((m - m_bar) ** 2 for m in arr) / g)
+    return {"n_clusters": g, "m_bar": m_bar, "cv": sd / m_bar, "min": min(arr), "max": max(arr)}
+
+
+def icc_anova(values: Sequence[float], cluster_ids: Sequence[int]) -> float:
+    """Внутриклассовая корреляция (ICC) дисперсионным анализом: ρ̂ = (MSB − MSW) / (MSB + (m* − 1)·MSW).
+
+    values — исход каждого наблюдения, cluster_ids — кластер того же наблюдения (параллельные последовательности).
+    MSB и MSW — средние квадраты между кластерами и внутри них; m* = (N − Σ m_i²/N)/(G − 1) — средний размер без
+    вклада квадратов размеров (при равных размерах совпадает с m). Если внутри кластеров значения неразличимы
+    (MSW = 0), ICC равен единице; оценка не обрезается — отрицательная корреляция внутри кластера допустима.
+    """
+    if len(values) != len(cluster_ids) or not values:
+        raise ValueError("icc_anova: values и cluster_ids — параллельные непустые последовательности")
+    sum_by, sq_by, n_by = {}, {}, {}
+    for v, c in zip(values, cluster_ids):
+        v = float(v)
+        sum_by[c] = sum_by.get(c, 0.0) + v
+        sq_by[c] = sq_by.get(c, 0.0) + v * v
+        n_by[c] = n_by.get(c, 0) + 1
+    n_total, g = len(values), len(n_by)
+    if g < 2:
+        raise ValueError("icc_anova: нужно как минимум два кластера")
+    if g == n_total:
+        return 0.0                                   # все размеры равны единице — внутри кластеров нет вариации
+    grand = sum(sum_by.values()) / n_total
+    ssb = sum(n_by[c] * (sum_by[c] / n_by[c] - grand) ** 2 for c in n_by)
+    ssw = sum(max(0.0, sq_by[c] - sum_by[c] ** 2 / n_by[c]) for c in n_by)
+    msb, msw = ssb / (g - 1), ssw / (n_total - g)
+    if msw <= 1e-12 * max(msb, 1.0):
+        return 1.0
+    m_star = (n_total - sum(m * m for m in n_by.values()) / n_total) / (g - 1)
+    return (msb - msw) / (msb + (m_star - 1.0) * msw)
+
+
+def design_effect(icc: float, m_bar: float, cv: float = 0.0) -> float:
+    """Дизайн-эффект: во сколько раз дисперсия оценки при кластерной рандомизации больше, чем при независимых
+    наблюдениях того же объёма. DE = 1 + ((1 + CV²)·m̄ − 1)·ρ; при равных размерах (CV = 0) — 1 + (m̄ − 1)·ρ."""
+    if m_bar < 1.0:
+        raise ValueError("design_effect: средний размер кластера не меньше единицы")
+    return 1.0 + ((1.0 + cv * cv) * m_bar - 1.0) * icc
+
+
+def _ib_cf(a: float, b: float, x: float, max_iter: int = 2000, eps: float = 1e-14) -> float:
+    """Цепная дробь регуляризованной неполной беты (алгоритм Ленца) в точке x ∈ (0, 1) — для хвоста t-распределения."""
+    tiny = 1e-300
+    qab, qap, qam = a + b, a + 1.0, a - 1.0
+    c, d = 1.0, 1.0 - qab * x / qap
+    d = 1.0 / (tiny if abs(d) < tiny else d)
+    h = d
+    for m in range(1, max_iter + 1):
+        m2 = 2.0 * m
+        aa = m * (b - m) * x / ((qam + m2) * (a + m2))
+        d = 1.0 + aa * d
+        d = 1.0 / (tiny if abs(d) < tiny else d)
+        c = 1.0 + aa / c
+        c = tiny if abs(c) < tiny else c
+        h *= d * c
+        aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2))
+        d = 1.0 + aa * d
+        d = 1.0 / (tiny if abs(d) < tiny else d)
+        c = 1.0 + aa / c
+        c = tiny if abs(c) < tiny else c
+        delta = d * c
+        h *= delta
+        if abs(delta - 1.0) < eps:
+            return h
+    raise ArithmeticError(f"цепная дробь неполной беты не сошлась за {max_iter} итераций")
+
+
+def _ib_ix(x: float, a: float, b: float) -> float:
+    """Регуляризованная неполная бета I_x(a, b)."""
+    if x <= 0.0:
+        return 0.0
+    if x >= 1.0:
+        return 1.0
+    flip = x >= (a + 1.0) / (a + b + 2.0)
+    aa, bb, xx = (b, a, 1.0 - x) if flip else (a, b, x)
+    log_norm = _math.lgamma(a) + _math.lgamma(b) - _math.lgamma(a + b)
+    front = _math.exp(aa * _math.log(xx) + bb * _math.log1p(-xx) - log_norm) / aa
+    value = front * _ib_cf(aa, bb, xx)
+    return 1.0 - value if flip else value
+
+
+def t_sf(t: float, df: float) -> float:
+    """P(T_df > t) — верхний хвост t-распределения: ½·I_{df/(df + t²)}(df/2, ½) при t > 0, зеркально при t < 0."""
+    if df <= 0:
+        raise ValueError("t_sf: степени свободы df должны быть положительными")
+    if t == 0.0:
+        return 0.5
+    p = 0.5 * _ib_ix(df / (df + t * t), 0.5 * df, 0.5)
+    return p if t > 0.0 else 1.0 - p
+
+
+def t_quantile(q: float, df: float) -> float:
+    """Квантиль t-распределения уровня q (0 < q < 1) — обращением t_sf бисекцией (точность 1e-12)."""
+    if not 0.0 < q < 1.0:
+        raise ValueError("t_quantile: уровень q должен лежать в (0, 1)")
+    if q == 0.5:
+        return 0.0
+    sign, qq = (1.0, q) if q > 0.5 else (-1.0, 1.0 - q)
+    lo, hi = 0.0, 1.0
+    while t_sf(hi, df) > 1.0 - qq:
+        hi *= 2.0
+    for _ in range(200):
+        mid = 0.5 * (lo + hi)
+        if t_sf(mid, df) > 1.0 - qq:
+            lo = mid
+        else:
+            hi = mid
+        if hi - lo < 1e-12:
+            break
+    return sign * 0.5 * (lo + hi)
+
+
+def cr1_diff(y: Sequence[float], sizes: Sequence[float], is_b: Sequence[bool], alpha: float = 0.05) -> dict[str, float | int | tuple[float, float]]:
+    """Разность средних по группам с кластерно-робастной стандартной ошибкой CR1.
+
+    Кластер i вносит сумму y_i (например, число сессий с заказом пользователя) и размер m_i (его сессий); средние
+    по группам — отношения сумм: p̂_g = Σ_{i∈g} y_i / Σ_{i∈g} m_i. Эффект — p̂_B − p̂_A. Остатки кластеров
+    e_i = y_i − m_i·p̂_g; Var = (Σ_{i∈A} e_i²/N_A² + Σ_{i∈B} e_i²/N_B²)·G/(G−1)·(N−1)/(N−2), где N_g — сумма
+    размеров в группе, N — все наблюдения, G — число кластеров. Интервал и p-value — по t с df = G − 1
+    (число независимых единиц — кластеры, а не наблюдения). Условия: независимы кластеры, каждый кластер целиком
+    в одной группе, G не мало (десятки и больше).
+    """
+    if not (len(y) == len(sizes) == len(is_b)):
+        raise ValueError("cr1_diff: y, sizes и is_b — параллельные последовательности по кластерам")
+    y_b = [float(v) for v, m, b in zip(y, sizes, is_b) if b]
+    m_b = [float(m) for m, b in zip(sizes, is_b) if b]
+    y_a = [float(v) for v, m, b in zip(y, sizes, is_b) if not b]
+    m_a = [float(m) for m, b in zip(sizes, is_b) if not b]
+    g, n_obs = len(y_a) + len(y_b), sum(m_a) + sum(m_b)
+    if len(y_a) < 2 or len(y_b) < 2:
+        raise ValueError("cr1_diff: в каждой группе нужно как минимум два кластера")
+    n_a, n_b = sum(m_a), sum(m_b)
+    p_a, p_b = sum(y_a) / n_a, sum(y_b) / n_b
+    s_a = sum((v - m * p_a) ** 2 for v, m in zip(y_a, m_a))
+    s_b = sum((v - m * p_b) ** 2 for v, m in zip(y_b, m_b))
+    var = (s_a / n_a ** 2 + s_b / n_b ** 2) * g / (g - 1.0) * (n_obs - 1.0) / (n_obs - 2.0)
+    se = _math.sqrt(var)
+    effect = p_b - p_a
+    t = effect / se
+    df = g - 1
+    half = t_quantile(1.0 - alpha / 2.0, float(df)) * se
+    return {"effect": effect, "se": se, "df": df, "t": t, "p_value": 2.0 * t_sf(abs(t), float(df)),
+            "ci": (effect - half, effect + half), "p_a": p_a, "p_b": p_b, "n_obs": n_obs, "n_clusters": g}
+
+
+def mde_at_counts(n_a: int, n_b: int, p_base: float, alpha: float = 0.05, power: float = 0.8) -> float:
+    """Наименьший эффект (абсолютный, в долях), который z-тест двух долей замечает с мощностью `power` при
+    данных размерах групп n_a и n_b: обращение `sample_size` бисекцией (та же формула плана, что и при
+    планировании). Для кластерного теста передают эффективные размеры n_g/DE — кластерная SE в √DE раз больше."""
+    share_b = n_b / (n_a + n_b)
+    total = n_a + n_b
+    if sample_size(p_base, 1e-9, share_b, alpha, power) <= total:
+        raise ValueError("mde_at_counts: размер групп не соответствует p_base (проверьте счётчики)")
+    lo, hi = 1e-9, 0.999 - p_base
+    for _ in range(200):
+        mid = 0.5 * (lo + hi)
+        if sample_size(p_base, mid, share_b, alpha, power) <= total:
+            hi = mid
+        else:
+            lo = mid
+        if hi - lo < 1e-12:
+            break
+    return hi
+
+
+def perm_pvalue(stat_obs: float, stats_null: Sequence[float]) -> dict[str, float | int]:
+    """Двусторонний перестановочный p-value: доля перестановочных статистик не меньше наблюдённой по модулю,
+    с поправкой «+1»: p = (1 + #{|T*| ≥ |T|}) / (R + 1). p_min = 1/(R + 1) — минимально достижимое значение."""
+    extreme = sum(1 for s in stats_null if abs(float(s)) >= abs(float(stat_obs)) - 1e-12)
+    r = len(stats_null)
+    if r < 1:
+        raise ValueError("perm_pvalue: нужна хотя бы одна перестановочная статистика")
+    return {"p_value": (1.0 + extreme) / (r + 1.0), "n_extreme": extreme, "repeats": r, "p_min": 1.0 / (r + 1.0)}
+
+
+def perm_ci_inversion(stat_obs: float, intercepts: Sequence[float], slopes: Sequence[float], alpha: float = 0.05,
+                      tol: float = 1e-9, max_expand: int = 200) -> tuple[float, float]:
+    """Перестановочный интервал обращением теста (лекция 12): в него входят все τ₀, при которых тот же
+    перестановочный тест на тех же перестановках не отвергает H₀: эффект = τ₀.
+
+    Для каждой перестановки r статистика при сдвиге τ₀ линейна: T*_r(τ₀) = intercepts[r] − τ₀·slopes[r], наблюдённая
+    — stat_obs − τ₀; p(τ₀) считается через perm_pvalue. Допущение — постоянный аддитивный эффект у всех кластеров;
+    при конечном числе перестановок p(τ₀) ступенчата, поэтому границы — с точностью tol (бисекция между
+    «не отвергаем» и «отвергаем»). Если граница не найдена за max_expand шагов — она бесконечна (inf).
+    """
+    if len(intercepts) != len(slopes) or not intercepts:
+        raise ValueError("perm_ci_inversion: intercepts и slopes — параллельные непустые последовательности")
+    if not 0.0 < alpha < 1.0:
+        raise ValueError("perm_ci_inversion: alpha должен лежать в (0, 1)")
+
+    def p_at(tau: float) -> float:
+        return perm_pvalue(stat_obs - tau, [a - tau * c for a, c in zip(intercepts, slopes)])["p_value"]
+
+    if p_at(stat_obs) < alpha:
+        raise ValueError("perm_ci_inversion: тест при τ₀ = оценке отвергает — проверьте знак и статистику")
+    spread = max(1e-12, 0.25 * max(abs(float(a)) for a in intercepts))
+    bounds = []
+    for direction in (1.0, -1.0):
+        inside = stat_obs
+        step = spread
+        found = None
+        for _ in range(max_expand):
+            outside = inside + direction * step
+            if p_at(outside) < alpha:
+                found = outside
+                break
+            inside = outside
+        if found is None:
+            bounds.append(direction * float("inf"))
+            continue
+        lo, hi = inside, found                      # p(lo) ≥ alpha, p(hi) < alpha
+        for _ in range(200):
+            mid = 0.5 * (lo + hi)
+            if p_at(mid) >= alpha:
+                lo = mid
+            else:
+                hi = mid
+            if abs(hi - lo) < tol:
+                break
+        bounds.append(0.5 * (lo + hi))
+    return (bounds[1], bounds[0])

@@ -159,7 +159,9 @@ def test_i7_preamble_typed_tools(built):
     assert seg["sample_size"].startswith("from typing import Literal")
     assert "Sequence" in seg["sample_size"].split("\n")[0]        # ... Literal, NamedTuple, Sequence
     assert seg["_diff_props"].startswith("from typing import Literal\n")
-    assert S.tool_names()[-21:] == tuple(TOOLS[7:])
+    names = S.tool_names()
+    k5 = names.index(TOOLS[7])
+    assert names[k5:k5 + 21] == tuple(TOOLS[7:])   # PF-6-1: после П5 добавлен блок П6 (13 имён)
 
 
 def test_i8_teacher_variables():

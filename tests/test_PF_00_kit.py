@@ -26,7 +26,9 @@ TOOL_NAMES = ("sample_size", "_diff_props", "z_test_props", "ni_test", "z_test_m
               "beta_mean", "beta_sd", "beta_log_pdf", "beta_pdf", "_beta_cf", "beta_ix", "beta_cdf",
               "beta_sf", "beta_quantile", "beta_interval", "p_gt_sum", "expected_loss_sum", "simpson",
               "posterior_grid", "p_gt_quad", "expected_loss_quad", "mc_samples", "mcse_proportion",
-              "mcse_mean", "loss_below_threshold", "decide_by_plan")
+              "mcse_mean", "loss_below_threshold", "decide_by_plan", "format_number_p6", "publish_p6",
+              "cluster_summary", "icc_anova", "design_effect", "_ib_cf", "_ib_ix", "t_sf", "t_quantile",
+              "cr1_diff", "mde_at_counts", "perm_pvalue", "perm_ci_inversion")
 
 
 def _reasons(report):
