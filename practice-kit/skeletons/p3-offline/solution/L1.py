@@ -1,170 +1,105 @@
-"""Эталон шага L1 «Отбор единиц, таблица „пользователь × группа“ и недельная сетка» — каркас p3-offline, тип шага data-prep.
+"""Эталон шага L1 «Данные: единица анализа — пользователь» — каркас p3-offline, тип data-prep.
 
-КОНТРАКТ (ENV-34a): реализация (ENV-34c) написана поверх данных генератора домена и инструментов каркаса
-и исполняется на стадии `code` — код считает, в тексты уходят только ключи из NUMBERS.
-
-Входы: table_assign, table_events, table_orders; сплит, окно и порог SRM — data/plan.json.
-Артефакт: таблица качества данных, таблица диагноза сплитования, таблица «пользователь × группа», недельная и дневная сетки.
-Инструменты: не требуются.
-Проверки: check/L1.py — counts_consistent, orders_match_events, srm_ok, diagnosis_complete,
-weekly_grid_complete, selected_units_complete.
+Входы: назначения, журнал сессий, таблица заказов; окно и порог сплита — data/plan.json.
+Артефакт: счётчики до и после каждого правила, таблица качества, таблица «пользователь × группа» (одна строка
+на единицу анализа: заказ, ошибка оплаты, выручка, число сессий, платформа, день входа), недельная и дневная сетки.
+Части `# %%` — ячейки teacher-ноутбука; проверки — check/L1.py (исполняются на сборке).
 """
-NUMBERS = (
-    "rows_raw",
-    "dup_rows",
-    "rows_after_dups",
-    "users_excluded",
-    "both_rows",
-    "rows_clean",
-    "mismatch_rows",
-    "missing_cells",
-    "n_orders",
-    "n_users",
-    "n_a",
-    "n_b",
-    "share_b_hat",
-    "srm_pvalue",
-    "srm_segments",
-    "srm_min_pvalue",
-    "days_total",
-    "weeks_total",
-    "days_observed",
-    "day_entries_min",
-    "day_entries_max",
-    "week_entries_min",
-)
+import json
+import math
+from pathlib import Path
+
+import pandas as pd
 
 plan = json.loads(Path("data/plan.json").read_text(encoding="utf-8"))
-share_b = float(plan["share_b"])
-days_total = publish("days_total", int(plan["days"]), "int")
 start = pd.Timestamp(plan["start_date"])
-events = pd.read_csv("data/sessions.csv")
-assign = pd.read_csv("data/assignments.csv")
+DAYS_PER_WEEK = 7
+
+# %% Чтение и счётчики до очистки
+
+NUMBERS = (
+    "rows_raw", "dup_rows", "rows_after_dups", "users_excluded", "both_rows", "rows_clean", "mismatch_rows",
+    "n_orders", "orders_matched", "orders_excluded", "n_users", "n_a", "n_b", "weeks_total", "week_entries_min",
+    "days_observed", "day_entries_min", "day_entries_max",
+)
+
+sessions_raw = pd.read_csv("data/sessions.csv")
+assignments = pd.read_csv("data/assignments.csv")
 orders = pd.read_csv("data/orders.csv")
-rows_raw = publish("rows_raw", len(events), "int")
+rows_raw = publish("rows_raw", len(sessions_raw), "int")
+display(sessions_raw.head())
 
+# %% Правило 1 — точные дубли строк: повторная отправка события
 
-def srm_p(n_a, n_b, share):
-    """p-value хи-квадрат (одна степень свободы) счётчиков групп против сплита плана."""
-    total = n_a + n_b
-    expected_b = total * share
-    chi2 = (n_b - expected_b) ** 2 / expected_b + (n_a - (total - expected_b)) ** 2 / (total - expected_b)
-    return math.erfc(math.sqrt(chi2 / 2.0))
+sessions = sessions_raw.drop_duplicates().copy()
+dup_rows = publish("dup_rows", rows_raw - len(sessions), "int")
+rows_after_dups = publish("rows_after_dups", len(sessions), "int")
 
+# %% Правило 2 — пользователь в обеих группах: назначение неоднозначно, единица исключается целиком
 
-# Правило 1 — точный дубль строки журнала: повторная отправка события, новых наблюдений не несёт
-events = events.drop_duplicates()
-dup_rows = publish("dup_rows", rows_raw - len(events), "int")
-rows_after_dups = publish("rows_after_dups", len(events), "int")
-
-# Правило 2 — пользователь в обеих группах: назначение неоднозначно, единица исключается целиком
-groups_per_user = assign.groupby("user_id")["group"].nunique()
-bad_users = groups_per_user[groups_per_user > 1].index
-users_excluded = publish("users_excluded", len(bad_users), "int")
-events = events[~events["user_id"].isin(bad_users)].copy()
-orders = orders[~orders["user_id"].isin(bad_users)].copy()
-rows_clean = publish("rows_clean", len(events), "int")
-both_rows = publish("both_rows", rows_after_dups - rows_clean, "int")
+groups_per_user = assignments.groupby("user_id")["group"].nunique()
+both_ids = set(groups_per_user[groups_per_user > 1].index)
+users_excluded = publish("users_excluded", len(both_ids), "int")
+both_rows = publish("both_rows", int(sessions["user_id"].isin(both_ids).sum()), "int")
+sessions = sessions[~sessions["user_id"].isin(both_ids)].copy()
+n_orders_raw = len(orders)
+orders = orders[~orders["user_id"].isin(both_ids)].copy()
 n_orders = publish("n_orders", len(orders), "int")
+orders_excluded = publish("orders_excluded", n_orders_raw - n_orders, "int")
 
-# Сверка событий с назначениями: группа в событии и в таблице назначений должна совпадать
-assigned = assign.drop_duplicates("user_id").set_index("user_id")
-mismatch_rows = publish("mismatch_rows",
-                         int((events["group"].to_numpy() != assigned.loc[events["user_id"], "group"].to_numpy()).sum()),
-                         "int")
-missing_cells = publish("missing_cells",
-                        int(events[["user_id", "session_id", "date", "group", "order", "revenue",
-                                    "payment_error"]].isna().sum().sum()), "int")
+# %% Правило 3 — группа журнала против назначения; таблица качества
 
-# Сверка заказов с событиями: у заказа есть событие с признаком заказа, сумма и группа совпадают
-ordered = events[events["order"] == 1].set_index("session_id")
-linked = orders["session_id"].isin(ordered.index)
-linked_orders = orders[linked]
-session_rows = ordered.loc[linked_orders["session_id"]]
-orders_without_event = int((~linked).sum())
-sessions_without_order = int(len(ordered) - len(linked_orders))
-revenue_mismatch = int((linked_orders["revenue"].to_numpy() != session_rows["revenue"].to_numpy()).sum())
-group_mismatch = int((linked_orders["group"].to_numpy() != session_rows["group"].to_numpy()).sum())
-
-# Таблица «пользователь × группа»: заказ и ошибка оплаты — «был хоть раз», выручка — сумма;
-# одна строка на единицу рандомизации, сессии — счётчик внутри неё
-users = events.groupby("user_id", as_index=False).agg(
-    group=("group", "first"), first_date=("date", "min"), last_date=("date", "max"),
-    sessions=("session_id", "count"), pages=("pages", "sum"), order=("order", "max"),
-    revenue=("revenue", "sum"), payment_error=("payment_error", "max"))
-users["platform"] = assigned.loc[users["user_id"], "platform"].to_numpy()
-first_day = (pd.to_datetime(users["first_date"]) - start).dt.days
-last_day = (pd.to_datetime(users["last_date"]) - start).dt.days
-users["day"] = (first_day + 1).astype(int)
-users["last_day"] = (last_day + 1).astype(int)
-users["week"] = (first_day // 7 + 1).astype(int)
-n_users = publish("n_users", len(users), "int")
-n_a = publish("n_a", int((users["group"] == "A").sum()), "int")
-n_b = publish("n_b", int((users["group"] == "B").sum()), "int")
-share_b_hat = publish("share_b_hat", n_b / (n_a + n_b), "f4")
-srm_pvalue = publish("srm_pvalue", srm_p(n_a, n_b, share_b), "p3")
-
-# Отбор единиц: одна группа, все наблюдения внутри окна, хотя бы одна сессия
-selected = users[(users["day"] >= 1) & (users["last_day"] <= days_total) & (users["sessions"] > 0)]
-
-# Недельная сетка: пользователи по неделе входа, заказы и выручка — по неделям и группам
-weeks_total = publish("weeks_total", math.ceil(days_total / 7), "int")
-week_rows = []
-for w in range(1, weeks_total + 1):
-    part = users[users["week"] == w]
-    a = part[part["group"] == "A"]
-    b = part[part["group"] == "B"]
-    week_rows.append({"неделя": w, "пользователи A": len(a), "пользователи B": len(b),
-                      "заказы A": int(a["order"].sum()), "заказы B": int(b["order"].sum()),
-                      "выручка A": int(a["revenue"].sum()), "выручка B": int(b["revenue"].sum())})
-weekly_grid = pd.DataFrame(week_rows)
-week_entries_min = publish("week_entries_min",
-                           int((weekly_grid["пользователи A"] + weekly_grid["пользователи B"]).min()), "int")
-
-# Дневная сетка входов: день первого визита и число вошедших пользователей
-day_entries = users.groupby("day")["user_id"].count().reindex(range(1, days_total + 1), fill_value=0)
-daily_grid = pd.DataFrame({"день": np.arange(1, days_total + 1), "вошло": day_entries.to_numpy(dtype=int)})
-days_observed = publish("days_observed", int((day_entries > 0).sum()), "int")
-day_entries_min = publish("day_entries_min", int(day_entries.min()), "int")
-day_entries_max = publish("day_entries_max", int(day_entries.max()), "int")
-
-# Диагноз сплитования: популяция, платформа, неделя входа
-all_assigned = assign.drop_duplicates("user_id")["group"].value_counts()
-diagnosis_rows = [
-    {"разрез": "популяция: все назначенные", "значение": "все",
-     "A": int(all_assigned.get("A", 0)), "B": int(all_assigned.get("B", 0))},
-    {"разрез": "популяция: вошли в анализ", "значение": "все", "A": n_a, "B": n_b},
-]
-for value, part in users.groupby("platform"):
-    diagnosis_rows.append({"разрез": "платформа", "значение": str(value),
-                           "A": int((part["group"] == "A").sum()), "B": int((part["group"] == "B").sum())})
-for value, part in users.groupby("week"):
-    diagnosis_rows.append({"разрез": "неделя входа", "значение": str(value),
-                           "A": int((part["group"] == "A").sum()), "B": int((part["group"] == "B").sum())})
-diagnosis = pd.DataFrame(diagnosis_rows)
-diagnosis["доля B"] = diagnosis["B"] / (diagnosis["A"] + diagnosis["B"])
-p_by_segment = []
-for a, b in zip(diagnosis["A"], diagnosis["B"]):
-    p_by_segment.append(srm_p(a, b, share_b))
-diagnosis["p-value SRM"] = p_by_segment
-srm_segments = publish("srm_segments", len(diagnosis), "int")
-srm_min_pvalue = publish("srm_min_pvalue", float(diagnosis["p-value SRM"].min()), "p3")
+assign = assignments.drop_duplicates("user_id")[["user_id", "group"]].rename(columns={"group": "group_assign"})
+checked = sessions.merge(assign, on="user_id", how="left")
+assert checked["group_assign"].notna().all(), "в журнале есть пользователи без назначения"
+mismatch_rows = publish("mismatch_rows", int((checked["group"] != checked["group_assign"]).sum()), "int")
+sessions = checked.loc[checked["group"] == checked["group_assign"]].drop(columns="group_assign").copy()
+rows_clean = publish("rows_clean", len(sessions), "int")
 
 quality = pd.DataFrame([
-    {"проверка": "точные дубли строк", "что найдено": f"{dup_rows}", "что сделано": "оставлена одна копия",
-     "строк затронуто": dup_rows},
-    {"проверка": "пользователь в обеих группах", "что найдено": f"{users_excluded}",
-     "что сделано": "пользователь исключён целиком, обеими группами одинаково", "строк затронуто": both_rows},
-    {"проверка": "группа события против назначения", "что найдено": f"{mismatch_rows}",
-     "что сделано": "расхождение — признак поломки логирования, эффекты не считаются",
-     "строк затронуто": mismatch_rows},
-    {"проверка": "пропуски в ключевых колонках", "что найдено": f"{missing_cells}", "что сделано": "нет",
-     "строк затронуто": missing_cells},
-    {"проверка": "заказы против событий", "что найдено": f"{orders_without_event} без события, "
-     f"{sessions_without_order} событий без заказа, {revenue_mismatch} расхождений сумм, {group_mismatch} групп",
-     "что сделано": "нет", "строк затронуто": 0},
+    {"правило": "точные дубли строк — повторные отправки", "строк до": rows_raw, "удалено": dup_rows,
+     "строк после": rows_after_dups},
+    {"правило": "пользователь в обеих группах — исключается целиком", "строк до": rows_after_dups,
+     "удалено": both_rows, "строк после": rows_after_dups - both_rows},
+    {"правило": "группа журнала не совпадает с назначением", "строк до": rows_after_dups - both_rows,
+     "удалено": mismatch_rows, "строк после": rows_clean},
 ])
-print(f"L1: строк было {rows_raw}, стало {rows_clean}; единиц {n_users} (A {n_a}, B {n_b}); "
-      f"p-value SRM {srm_pvalue:.3f}, минимум по разрезам {srm_min_pvalue:.3f} при пороге {plan['srm_threshold']}; "
-      f"недель {weeks_total}, дней с данными {days_observed} из {days_total}")
-quality, diagnosis, users.head(), weekly_grid, daily_grid
+display(quality)
+
+# %% Таблица «пользователь × группа»: одна строка на единицу анализа
+
+user_level = (sessions.groupby("user_id")
+              .agg(order=("order", "max"), payment_error=("payment_error", "max"),
+                   revenue=("revenue", "sum"), sessions=("session_id", "count"))
+              .reset_index()
+              .merge(assignments.drop_duplicates("user_id")[["user_id", "group", "assign_date", "platform"]],
+                     on="user_id", how="inner"))
+user_level["day"] = (pd.to_datetime(user_level["assign_date"]) - start).dt.days + 1
+user_level["week"] = (user_level["day"] - 1) // DAYS_PER_WEEK + 1
+order_session_ids = set(sessions.loc[sessions["order"] == 1, "session_id"])
+orders_matched = publish("orders_matched", int(orders["session_id"].isin(order_session_ids).sum()), "int")
+n_users = publish("n_users", len(user_level), "int")
+n_a = publish("n_a", int((user_level["group"] == "A").sum()), "int")
+n_b = publish("n_b", int((user_level["group"] == "B").sum()), "int")
+
+by_group = user_level.groupby("group").agg(пользователей=("user_id", "count"), сессий=("sessions", "sum"),
+                                           с_заказом=("order", "sum"), с_ошибкой_оплаты=("payment_error", "sum"),
+                                           выручка=("revenue", "sum"))
+display(user_level.head())
+display(by_group)
+
+# %% Недельная и дневная сетки входов: пилот шёл дольше плана?
+
+weeks_total = publish("weeks_total", math.ceil(int(plan["days"]) / DAYS_PER_WEEK), "int")
+weekly = (user_level.pivot_table(index="week", columns="group", values=["user_id", "order", "revenue"],
+                                 aggfunc={"user_id": "count", "order": "sum", "revenue": "sum"})
+          .fillna(0).astype(int).reindex(range(1, weeks_total + 1), fill_value=0))
+weekly.columns = [f"{metric}_{group}" for metric, group in weekly.columns]
+week_entries_min = publish("week_entries_min", int(weekly[["user_id_A", "user_id_B"]].sum(axis=1).min()), "int")
+daily_entries = (user_level.groupby("day")["user_id"].count()
+                 .reindex(range(1, int(plan["days"]) + 1), fill_value=0).rename("пользователей"))
+days_observed = publish("days_observed", int((daily_entries > 0).sum()), "int")
+day_entries_min = publish("day_entries_min", int(daily_entries.min()), "int")
+day_entries_max = publish("day_entries_max", int(daily_entries.max()), "int")
+display(weekly)
+display(daily_entries.to_frame().T)

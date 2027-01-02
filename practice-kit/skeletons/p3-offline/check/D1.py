@@ -1,39 +1,73 @@
-"""Машинные проверки шага D1 «Дизайн пилота: объём, мощность инъекцией и бюджет» — каркас p3-offline, тип шага design.
+"""Машинные проверки шага D1 «План пилота на своём логе: объём, недели и порог окупаемости» — каркас p3-offline, тип design.
 
-n_fixed_matches_tool  — объём совпадает с инструментом каркаса и разделён по сплиту плана; выбранный объём равен ему.
-design_budget_ok      — дни и недели покрывают объём, бюджет не больше пула записанного лога.
-power_injection_ok    — мощность выбранного дизайна инъекцией в пределах трёх MCSE от плановой.
-power_bought_by_units — мощность при половинном объёме ниже плановой с учётом MCSE.
-sd_history_consistent — SD оценки на истории согласована с теоретической стандартной ошибкой; порог равен MDE плана.
+plan_table_complete — таблица плана — все пункты файла плана, правило решения — дословно из файла.
+volume_by_tool     — объём, дни и недели — инструмент sample_size по параметрам плана и потоку, с округлением вверх.
+budget_consistent  — бюджет против пула: пул — записанный лог, недель дизайна хватает; история — исходы группы A.
+power_injection_ok — мощность инъекцией: MCSE — из доли, формула и инъекция — в пределах трёх MCSE, половинный
+                     объём теряет мощность.
+split_sd_consistent — SD пересплита истории против теоретической SE: MCSE оценки SD и отношение — из чисел.
 """
-# n_fixed_matches_tool
-assert n_fixed == int(sample_size(plan["p_base"], mde_abs, share_b, alpha, power_plan)), "n_fixed_matches_tool: размер не совпадает с инструментом каркаса"
-assert n_fixed_a + n_fixed_b == n_fixed and n_fixed_b == math.ceil(n_fixed * share_b), "n_fixed_matches_tool: деление по сплиту не сходится"
-assert abs(n_fixed_b / n_fixed - share_b) < 1.0 / n_fixed, "n_fixed_matches_tool: доля B в объёме отличается от сплита плана больше чем на одного пользователя"
-assert n_design == n_fixed and n_design_a == n_fixed_a and n_design_b == n_fixed_b, "n_fixed_matches_tool: выбранный дизайн не равен объёму инструмента"
+import math
+from statistics import NormalDist
 
-# design_budget_ok
-assert days_pool == int(plan["days"]) and per_day == int(plan["users_per_day"]), "design_budget_ok: окно или дневной поток не из плана"
-assert days_needed == math.ceil(n_fixed / per_day) and days_needed == math.ceil(n_design / per_day), "design_budget_ok: дни под объём посчитаны неверно"
-assert weeks_design == math.ceil(days_needed / 7), "design_budget_ok: недели посчитаны неверно"
-assert days_needed <= days_pool and n_fixed <= n_pool, "design_budget_ok: объём не влезает в пул записанного лога"
-assert n_pool == len(users) == n_a + n_b, "design_budget_ok: пул не равен таблице пользователей"
+KEY = json.loads(Path("data/truth.json").read_text(encoding="utf-8"))
+OBS = KEY["observed"]
+plan_file = json.loads(Path("data/plan.json").read_text(encoding="utf-8"))
+
+# plan_table_complete
+assert list(plan_table["пункт плана"]) == [
+    "гипотеза и сторона теста", "роли метрик", "уровень значимости", "мощность", "порог окупаемости (MDE плана)",
+    "граница неухудшения", "порог проверки сплита", "доля группы B", "правило решения"], "plan_table_complete: пункты таблицы"
+assert plan_table.set_index("пункт плана").loc["правило решения", "значение"] == plan_file["decision_rule"], \
+    "plan_table_complete: правило решения не дословно из файла плана"
+assert [m["role"] for m in plan_file["metrics"]] == ["primary", "secondary", "guard"] and roles["primary"] == plan_file["metrics"][0]["name"], \
+    "plan_table_complete: роли метрик не из файла плана"
+assert abs(p_base - float(plan_file["p_base"])) < 1e-12 and abs(breakeven - float(plan_file["mde_abs"])) < 1e-12, \
+    "plan_table_complete: базовая доля и порог окупаемости не из файла плана"
+assert abs(breakeven_rel - breakeven / p_base) < 1e-12 and abs(share_b - float(plan_file["share_b"])) < 1e-12, \
+    "plan_table_complete: относительный порог или доля B не из плана"
+
+# volume_by_tool
+assert n_plan == sample_size(p_base, breakeven, share_b, alpha, power), "volume_by_tool: объём не инструментом sample_size"
+assert n_a_plan + n_b_plan == n_plan and n_b_plan == math.ceil(n_plan * share_b), "volume_by_tool: группы не из сплита плана"
+assert days_needed == math.ceil(n_plan / users_per_day) and abs(users_per_day - float(plan_file["users_per_day"])) < 1e-12, \
+    "volume_by_tool: дни не «объём / поток» с округлением вверх"
+assert weeks_design == math.ceil(days_needed / DAYS_PER_WEEK) and n_half == n_plan // 2, \
+    "volume_by_tool: недели не округлены вверх или половинный объём не половина"
+
+# budget_consistent
+assert n_pool == n_users and days_pool == int(plan_file["days"]), "budget_consistent: пул не из записанного лога"
+assert weeks_design * DAYS_PER_WEEK <= days_pool and n_pool >= n_plan, "budget_consistent: бюджет кейса не покрывает дизайн"
+assert budget_ok == ("хватает" if weeks_design * DAYS_PER_WEEK <= days_pool else "не хватает"), "budget_consistent: вердикт не из чисел"
+assert len(history) == n_a and abs(p_history - OBS["p_a"]) < 1e-9, "budget_consistent: история — не исходы группы A"
 
 # power_injection_ok
-assert inject_repeats == 800 and 0.0 <= power_mcse <= 0.1 * power_plan, "power_injection_ok: число повторов или MCSE не годятся"
-assert math.isclose(power_mcse, math.sqrt(power_injection * (1.0 - power_injection) / inject_repeats), abs_tol=1e-12), "power_injection_ok: MCSE пересчитана неверно"
-assert abs(power_injection - power_plan) <= 3.0 * power_mcse, "power_injection_ok: мощность инъекцией вышла за три MCSE от плановой"
+for est, mcse, formula in ((power_injection, power_mcse, power_formula), (power_half, power_half_mcse, power_half_formula)):
+    assert abs(mcse - math.sqrt(est * (1.0 - est) / inject_repeats)) < 1e-12, "power_injection_ok: MCSE не sqrt(p(1−p)/R)"
+    assert 0.0 <= est <= 1.0 and 0.0 <= formula <= 1.0, "power_injection_ok: мощность вне [0; 1]"
+    assert abs(est - formula) <= 3.0 * mcse, \
+        f"power_injection_ok: инъекция {est:.3f} и формула {formula:.3f} разошлись больше трёх MCSE ({mcse:.4f})"
+assert abs(power_formula - power_at_volume(n_a_plan, n_b_plan, p_history, breakeven, alpha)) < 1e-12, \
+    "power_injection_ok: мощность по формуле не power_at_volume при объёме плана"
+z_crit = NormalDist().inv_cdf(1.0 - alpha / 2.0)
+se_plan = math.sqrt(p_history * (1.0 - p_history) * (1.0 / n_a_plan + 1.0 / n_b_plan))
+assert abs(power_formula - (NormalDist().cdf(breakeven / se_plan - z_crit) + NormalDist().cdf(-breakeven / se_plan - z_crit))) < 1e-12, \
+    "power_injection_ok: формула мощности не Φ(MDE/SE − z) + Φ(−MDE/SE − z)"
+assert power_half < power_injection and power_half_formula < power_formula, "power_injection_ok: половинный объём не теряет мощность"
+assert power_verdict == ("формула подтверждается на истории" if abs(power_injection - power_formula) <= 3.0 * power_mcse
+                         else "формула и история расходятся"), "power_injection_ok: вердикт не из чисел"
+assert list(power_table["объём"]) == [f"{n_plan} (план)", f"{n_half} (половина)"], "power_injection_ok: таблица мощности не из чисел"
 
-# power_bought_by_units
-assert n_half == n_design // 2, "power_bought_by_units: половинный объём посчитан неверно"
-assert power_half < power_injection, "power_bought_by_units: половинный объём не теряет мощность"
-assert power_half + 3.0 * power_half_mcse < power_plan, "power_bought_by_units: половинный объём не ниже плановой мощности с учётом MCSE"
-assert math.isclose(power_half_mcse, math.sqrt(power_half * (1.0 - power_half) / inject_repeats), abs_tol=1e-12), "power_bought_by_units: MCSE половинного объёма пересчитана неверно"
+# split_sd_consistent
+assert sd_repeats == inject_repeats == 800, "split_sd_consistent: число пересплитов не 800"
+assert abs(sd_split_mcse - sd_split / math.sqrt(2.0 * (sd_repeats - 1))) < 1e-12, "split_sd_consistent: MCSE оценки SD не SD/√(2(R−1))"
+assert abs(se_theory - math.sqrt(p_history * (1.0 - p_history) * (1.0 / n_a_plan + 1.0 / n_b_plan))) < 1e-12, \
+    "split_sd_consistent: теоретическая SE не из истории и объёма плана"
+assert abs(sd_ratio - sd_split / se_theory) < 1e-12, "split_sd_consistent: отношение SD/SE не из чисел"
+assert abs(sd_split - se_theory) <= 3.0 * sd_split_mcse, \
+    f"split_sd_consistent: SD пересплита {sd_split:.5f} и SE {se_theory:.5f} разошлись больше трёх MCSE"
+assert 0.0 < sd_split < 1.0 and len(relabel) == sd_repeats and abs(float(np.std(relabel, ddof=1)) - sd_split) < 1e-15, \
+    "split_sd_consistent: SD не разброс пересплитов истории"
 
-# sd_history_consistent
-assert sd_repeats == 800 and sd_aa > 0.0 and se_theory > 0.0, "sd_history_consistent: разброс или теоретическая SE не положительны"
-assert abs(sd_aa / se_theory - 1.0) <= 0.1, "sd_history_consistent: SD на истории расходится с теоретической SE больше чем на десятую долю"
-assert math.isclose(sd_aa_mcse, sd_aa / math.sqrt(2.0 * (sd_repeats - 1)), abs_tol=1e-12), "sd_history_consistent: MCSE SD пересчитана неверно"
-assert breakeven == float(plan["mde_abs"]) and breakeven > 0.0, "sd_history_consistent: порог окупаемости не равен MDE плана"
-print("D1: объём совпадает с инструментом, бюджет в пуле, мощность инъекцией в пределах трёх MCSE от плановой, "
-      "половинный объём её теряет, разброс на истории согласован с теоретической SE")
+print("D1: план переписан в таблицу дословно, объём — инструментом с округлением до полных недель, бюджет кейса покрывает "
+      "дизайн, мощность инъекцией подтверждает формулу в пределах трёх MCSE, SD пересплита — в пределах трёх MCSE от SE")
