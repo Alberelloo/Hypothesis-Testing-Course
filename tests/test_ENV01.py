@@ -596,7 +596,7 @@ ALLOWED_RX = [
     # строкой `^practice-kit/` выше; сборка лежит в practice-kit/out/ и в git не попадает; тест и отчёт кодера.
     r"^tests/test_ENV34c_p7\.py$",
     r"^reports/.*ENV-34c.*\.md$",
-    # ENV-34c (каркас П6 «Байесовские AB тесты» на skeleton.toml и кейс e-commerce к нему): аналогично П7 —
+    # ENV-34c (каркас П5 «Байесовские AB тесты», бывшая П6): аналогично П7 —
     # каркас и кейс покрыты строкой `^practice-kit/` выше, сборка в git не попадает; добавлен тест кодера.
     r"^tests/test_ENV34c_p6\.py$",
     r"^tests/test_ENV34c_p4\.py$",

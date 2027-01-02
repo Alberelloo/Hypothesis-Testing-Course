@@ -36,6 +36,14 @@ BASE = "fe30963"
 STATUSES = {"carry", "tool", "drop"}
 NET_RX = re.compile(r"raw\.githubusercontent\.com|kagglehub|kaggle")
 TRUTH_COLUMN_RX = re.compile(r"_uplift|stockout_if|^true_|_truth$")
+# PLAN-REG поменял номера П5↔П6; на базе fe30963 каталоги ещё в старой нумерации.
+BASE_DIR_NAMES = {"П5": "П6. Байесовские AB тесты", "П6": "П5. Кластерные AB тесты на практике"}
+
+
+def _practice_dir(practice, rev=None):
+    if rev == BASE and practice in BASE_DIR_NAMES:
+        return COURSE / BASE_DIR_NAMES[practice]
+    return PRACTICES[practice]
 
 
 # ------------------------------------------------------------------ чтение ноутбука и генератора
@@ -117,7 +125,7 @@ def _git(*args):
 
 
 def _load_notebook(practice, rev=None):
-    rel = (PRACTICES[practice] / "practice.ipynb").relative_to(ROOT).as_posix()
+    rel = (_practice_dir(practice, rev) / "practice.ipynb").relative_to(ROOT).as_posix()
     if rev:
         return json.loads(_git("show", f"{rev}:{rel}").decode("utf-8"))
     return json.loads((PRACTICES[practice] / "practice.ipynb").read_text(encoding="utf-8"))
@@ -149,7 +157,7 @@ def _generator_path(practice):
 
 def _base_generator_text(practice):
     for name in ("generate_pilots.py", "generate_data.py"):
-        rel = (PRACTICES[practice] / "data" / name).relative_to(ROOT).as_posix()
+        rel = (_practice_dir(practice, BASE) / "data" / name).relative_to(ROOT).as_posix()
         r = subprocess.run(["git", "-c", "core.quotepath=off", "show", f"{BASE}:{rel}"], cwd=str(ROOT), capture_output=True)
         if r.returncode == 0:
             return r.stdout.decode("utf-8")

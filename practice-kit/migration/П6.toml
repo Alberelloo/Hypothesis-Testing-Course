@@ -2,7 +2,7 @@
 # Один источник правды о судьбе каждого элемента: ровно один статус у каждого (carry | tool | drop).
 # Правила элементов и проверки — tests/test_ENV34d.py; сводка — reports/migration-ENV-34d.md.
 schema = "practice-migration/1"
-practice = "П5"
+practice = "П6"
 title = "Кластерные AB тесты на практике"
 notebook = "1. Дизайн и анализ экспериментов/П5. Кластерные AB тесты на практике/practice.ipynb"
 generator = "1. Дизайн и анализ экспериментов/П5. Кластерные AB тесты на практике/data/generate_data.py"

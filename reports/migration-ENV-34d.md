@@ -164,3 +164,20 @@ EOF
 `python -m pytest tests/test_ENV34d.py tests/test_ENV01.py -q -m "not slow" -p no:cacheprovider`
 → **58 passed in 108.36s**, rc 0 (33 — `test_ENV34d.py`, 25 — `test_ENV01.py`); `python site/build_site.py` → rc 0
 (`lessons: 24, playbook pages: 5, bank pages: 9`).
+
+## 5. Актуализация `needs` после PF-2…PF-5-2 (PF-5-4)
+
+| Каркас | needs |
+|---|---|
+| p1-clt-delta | `unit`, `group`, `order`, `metric_first_order`, `metric_first_order_unit`, `metric_registration`, `metric_registration_unit`, `metric_aov_first`, `metric_aov_first_unit`, `table_visitors`, `table_users`, `table_orders` |
+| p2-checkout | `unit`, `group`, `order`, `metric_primary`, `metric_primary_unit`, `metric_secondary`, `metric_guard`, `table_assign`, `table_events`, `table_orders` |
+| p3-offline | `unit`, `group`, `session`, `order`, `product`, `metric_primary`, `metric_primary_unit`, `metric_secondary`, `metric_guard`, `table_assign`, `table_events`, `table_orders` |
+| p4-sequential | `unit`, `group`, `session`, `order`, `product`, `metric_primary`, `metric_primary_unit`, `metric_guard`, `table_assign`, `table_events`, `table_orders` |
+| p5-bayes | `unit`, `product`, `session`, `order`, `metric_primary`, `metric_primary_unit`, `metric_secondary`, `metric_guard`, `table_assign`, `table_events`, `table_orders` |
+| p5-cluster | `unit`, `product`, `session`, `order`, `metric_primary`, `metric_secondary`, `metric_guard`, `table_assign`, `table_events`, `table_orders` |
+| p7-final | `unit`, `product`, `session`, `order`, `metric_primary`, `metric_secondary`, `metric_guard`, `table_assign`, `table_events`, `table_orders` |
+
+Объединение — 20 ключей: `group`, `metric_aov_first`, `metric_aov_first_unit`, `metric_first_order`,
+`metric_first_order_unit`, `metric_guard`, `metric_primary`, `metric_primary_unit`, `metric_registration`,
+`metric_registration_unit`, `metric_secondary`, `order`, `product`, `session`, `table_assign`, `table_events`,
+`table_orders`, `table_users`, `table_visitors`, `unit`. Все есть в `[entities]` `ecom-marketplace`.

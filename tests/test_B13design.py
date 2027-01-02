@@ -1,4 +1,4 @@
-"""Тесты B13-design: дизайн семинаров П5, П6 и «Найди поломку» (docs/seminar-designs/, ADR 0018).
+"""Тесты B13-design: дизайн семинаров П5 (бывшая П6), П6 (бывшая П5) и «Найди поломку» (docs/seminar-designs/, ADR 0018).
 INV-1…INV-7 из specs/B13-design.md.
 
 Конвенции tests/README.md (регрессионные тесты задачи Bxx):

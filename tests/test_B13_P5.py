@@ -1,20 +1,24 @@
-"""Тесты задачи B13-P5 (семинар П6 «Кластерные A/B тесты на практике»).
+"""Тесты задачи B13-P6 (семинар П5 «Байесовские AB тесты», бывшая П6).
 
-Спека: specs/B13-P5.md, раздел «Инварианты для тестов» (INV-1…INV-6). С учётом «Решения формана 2»:
-- опора П6 — только «12» (паспорт, cells[0], README курса, PLAN.md, hours_canon);
-- полоса C5 для кластерной и агрегатной долей — пересечение [0.025; 0.0838] (п. 4 решения формана 2);
-- ключ `placebo_seed` в truth.csv допустим сверх обязательного списка (п. 4 решения формана 2).
-Дополнительно: проверка механизма заданий (заглушка падает на «Проверке»), ADR 0031 и ADR 0004 (ревизия).
+Спека: specs/B13-P6.md, раздел «Инварианты для тестов» (INV-1…INV-6). Решения формана 1–2 (спека, конец файла):
+- файл тестов — tests/test_B13_P6.py (не B13P6), отчёт — reports/tester-B13-P6.md;
+- опора П5 — «13» (не «02, 13»); статус ✅ (принят форманом);
+- учёт 24 занятия · 46.5 ч, 7 семинаров · 15 ч — через tests/hours_canon.py;
+- белый список коммитов: папка П5, README курса, PLAN.md, hours_canon, NUMBERING, ADR 0004 и 0032,
+  tests/README.md и не более 8 тестовых файлов часов/структуры (INV-6).
+Отступления кодера (отчёт reports/coder-B13-P6.md), которые тест фиксирует как факт, а не как дефект:
+- EARLY_DAYS = 1 (спека: 2; правило «Рисков» допускает 1–3; ADR 0032 D6);
+- SEED = 3 (первое зерно, на котором C1–C6 выполняются при EARLY_DAYS = 1).
 
-Не-slow: INV-1, INV-2, INV-5, INV-6, ADR. Slow (запуск генератора, 20 seed, исполнение ноутбука): INV-3, INV-4.
-Исполнение ноутбука — в подпроцессе с `stdin=DEVNULL` и таймаутом 300 с, во временной копии папки П6.
+Не-slow: INV-1, INV-2, INV-3, INV-4, INV-6, ADR, учёт, детекторы test_B03.
+Slow (запускаются один раз): INV-5 (исполнение копии ноутбука через nbclient, timeout 60 с на ячейку;
+задания на заглушках) и подбор SEED (перебор зёрен 1…SEED).
+Исполнение — во временной копии папки П5, без записи в репозиторий.
 """
 import ast
-import copy
 import importlib.util
 import json
 import math
-import os
 import re
 import shutil
 import subprocess
@@ -24,914 +28,1003 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import pytest
-import statsmodels.api as sm
-import statsmodels.formula.api as smf
-from scipy import stats
+from scipy import integrate, stats
+from scipy.special import betaln
+
+sys.dont_write_bytecode = True  # импорт генератора не пишет __pycache__ в репозиторий
 
 ROOT = Path(__file__).resolve().parents[1]
 TESTS = Path(__file__).resolve().parent
 sys.path.insert(0, str(TESTS))
 import hours_canon  # noqa: E402
 import numcheck  # noqa: E402
-import later_edits as le  # noqa: E402  (ENV-25b: записи поздних правок)
 
-P5 = ROOT / "1. Дизайн и анализ экспериментов" / "П6. Кластерные AB тесты на практике"
-README = P5 / "README.md"
-NB = P5 / "practice.ipynb"
-DATA = P5 / "data"
+P6 = ROOT / "1. Дизайн и анализ экспериментов" / "П5. Байесовские AB тесты"
+README = P6 / "README.md"
+NB = P6 / "practice.ipynb"
+DATA = P6 / "data"
 GEN = DATA / "generate_data.py"
+CSV_NAMES = ["users.csv", "plan.csv", "second_run.csv", "truth.csv"]
 COURSE_README = ROOT / "1. Дизайн и анализ экспериментов" / "README.md"
 PLAN = ROOT / "PLAN.md"
-ADR31 = ROOT / "docs" / "decisions" / "0031-p5-p6-seminar-generators.md"
+ADR32 = ROOT / "docs" / "decisions" / "0032-b13-p6-bayes-seminar.md"
 ADR4 = ROOT / "docs" / "decisions" / "0004-learning-order.md"
-META = TESTS / "test_meta_structure.py"
+ADR31 = ROOT / "docs" / "decisions" / "0031-p5-p6-seminar-generators.md"
+TESTS_README = TESTS / "README.md"
+TEST_B03 = TESTS / "test_B03.py"
+COMMIT_P6 = "4eb333f"       # коммит семинара (спека: «коммит B13-P6»)
+COMMIT_REPORT = "1b5f629"   # коммит отчёта кодера (тоже «B13-P6:»)
 
-PASSPORT = ("> **Курс:** Дизайн и анализ экспериментов · **Тип:** семинар · **Время:** 1.5 ч · "
-            "**Опирается на:** 12 · **Статус:** ✅ готово")
-ALPHA = 0.05
-ICC = 0.05
-TRUTH_REQUIRED = ["seed", "k", "m_mean_realized", "cv_realized", "icc", "sigma_e", "sigma_u", "theta",
-                  "de_equal", "de_unequal", "icc_se", "icc_tol", "naive_p", "cluster_p", "agg_p",
-                  "placebo_reps", "placebo_naive_rate", "placebo_cluster_rate", "placebo_agg_rate"]
-TRUTH_EXTRA = ["placebo_seed"]  # решение формана 2, п. 4
-OLD = r"(?:1\.0[1-8]|2\.0[1-9]|2\.1[01]|3\.0[12])"  # регэксп OLD из test_B01 (INV-5 спеки)
-ALLOWED_IMPORTS = {"numpy", "pandas", "scipy", "statsmodels", "pathlib", "urllib", "math", "io", "matplotlib"}
-# параметры постановки, которые спека разрешает не сверять (INV-5)
-EXEMPT_DEC = {"0.05", "0.8", "0.6"}
-EXEMPT_INT = {"40", "20", "500", "1000", "90", "1", "5", "10", "15"}
-DERIVS = ("id", "pct", "neg", "abs")
+PASSPORT_PREFIX = "> **Курс:** Дизайн и анализ экспериментов · **Тип:** семинар · **Время:** 1.5 ч · **Опирается на:** 13 · **Статус:** "
+HEADINGS = [
+    "## Подготовка", "## 1. План до данных", "## 2. Апостериорная конверсия",
+    "## 3. P(B > A): точно и Монте-Карло", "## 4. Чувствительность к априору", "## 5. P(B > A) и p-value",
+    "## 6. Ожидаемые потери в рублях", "## Проверьте себя", "## 7. Письменный вывод", "## Итоги",
+    "## Дополнительные задания (вне 90 минут)",
+]
+PLAN_TABLE = {"Подготовка": 5, "1. План до данных": 7, "2. Апостериорная конверсия": 12,
+              "3. P(B > A): точно и Монте-Карло": 15, "4. Чувствительность к априору": 15,
+              "5. P(B > A) и p-value": 13, "6. Ожидаемые потери в рублях": 12,
+              "Проверьте себя": 5, "7. Письменный вывод": 6}
+CHECK_CELLS_EXPECTED = 7       # «# Проверка»: 6 заданий с assert + доп. задание
+SEED_CHECKED_MAX = 3           # SEED генератора (ADR 0032 D6)
+EXEMPT_PLAN = {5000.0, 1500.0, 200000.0, 1.0, 4.0, 96.0, 75.0, 2925.0}  # plan.csv и параметры приоров (INV-2)
+NOT_CHECKED_SECTIONS = {"Проверьте себя"}  # дистракторы: «2.551%», «0.02551% конверсии» — намеренно неверны
 
 
 # ---------------------------------------------------------------- общие помощники
+def _git(*args):
+    proc = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, encoding="utf-8",
+                          stdin=subprocess.DEVNULL, timeout=120)
+    assert proc.returncode == 0, proc.stderr
+    return proc.stdout
+
+
+def _base():
+    """Родитель первого коммита «B13-P6:» (4eb333f^)."""
+    return _git("rev-parse", f"{COMMIT_P6}^").strip()
+
+
 def _src(cell):
     s = cell.get("source", "")
     return "".join(s) if isinstance(s, list) else s
 
 
-def _cells():
-    return json.loads(NB.read_text(encoding="utf-8"))["cells"]
+def _out_text(cell):
+    parts = []
+    for o in cell.get("outputs", []) or []:
+        t = o.get("output_type")
+        if t == "stream":
+            parts.append("".join(o.get("text", "")) if isinstance(o.get("text"), list) else o.get("text", ""))
+        elif t in ("execute_result", "display_data"):
+            tp = (o.get("data") or {}).get("text/plain", "")
+            parts.append("".join(tp) if isinstance(tp, list) else tp)
+    return "\n".join(parts)
+
+
+def _cells(path=NB):
+    return json.loads(path.read_text(encoding="utf-8"))["cells"]
+
+
+def _sections(cells):
+    """Имя раздела (текст после «## ») -> список индексов ячеек; ячейка относится к последнему заголовку «## »."""
+    cur, out = "Преамбула", {}
+    for i, c in enumerate(cells):
+        if c["cell_type"] == "markdown":
+            for line in _src(c).splitlines():
+                if line.startswith("## ") and not line.startswith("### "):
+                    cur = line[3:].strip()
+                    break
+        out.setdefault(cur, []).append(i)
+    return out
+
+
+def _code_in(cells, names):
+    sec = _sections(cells)
+    return [cells[i] for n in names for i in sec.get(n, []) if cells[i]["cell_type"] == "code"]
 
 
 def _gen():
-    spec = importlib.util.spec_from_file_location("gen_p5_test", GEN)
+    spec = importlib.util.spec_from_file_location("gen_p6_test", GEN)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
 
 
-def _truth():
-    t = pd.read_csv(DATA / "truth.csv", dtype=str).set_index("key")["value"]
-    return t
+def _plan():
+    return pd.read_csv(DATA / "plan.csv")
 
 
-def _tf(t, key):
-    return float(t[key])
+def _pv():
+    return _plan().set_index("parameter")["value"]
 
 
-def _wilson_low(p, n, z=stats.norm.ppf(0.995)):
-    return ((p + z * z / (2 * n)) - z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n))) / (1 + z * z / n)
+def _users():
+    return pd.read_csv(DATA / "users.csv")
+
+
+def _counts(users, max_day):
+    """Независимый подсчёт: {группа: (x, n)} по первым max_day дням (ENV-37: дата вместо day)."""
+    last = (pd.Timestamp(users["date"].min()) + pd.Timedelta(days=max_day - 1)).strftime("%Y-%m-%d")
+    u = users[users["date"] <= last]
+    return {v: (int(u.loc[u.group == v, "converted"].sum()), int((u.group == v).sum())) for v in ["A", "B"]}
+
+
+def _post(x, n, a, b):
+    return a + x, b + n - x
+
+
+def _p_quad(pa, pb):
+    """P(θ_B > θ_A) = ∫ f_B F_A на окне ±12 sd вокруг среднего B (вне окна плотность B неотличима от 0)."""
+    A, B = stats.beta(*pa), stats.beta(*pb)
+    m, s = B.mean(), B.std()
+    lo, hi = max(0.0, m - 12 * s), min(1.0, m + 12 * s)
+    pts = [p for p in (m - 3 * s, m, m + 3 * s) if lo < p < hi]
+    v, _ = integrate.quad(lambda y: B.pdf(y) * A.cdf(y), lo, hi, points=pts or None, limit=500)
+    return v
+
+
+def _p_miller(pa, pb):
+    """Формула Эвана Миллера для целого первого параметра b-апостериора (целые a_B = pb[0])."""
+    (a_a, b_a), (a_b, b_b) = pa, pb
+    assert float(a_b).is_integer(), "формула Миллера требует целого первого параметра B"
+    i = np.arange(int(a_b))
+    t = betaln(a_a + i, b_a + b_b) - np.log(b_b + i) - betaln(1 + i, b_b) - betaln(a_a, b_a)
+    return float(np.exp(t).sum())
+
+
+def _loss_quad(pa, pb):
+    """L(B) = E[(θ_A − θ_B)^+] = ∫ f_A(t) [t F_B(t) − m_B F_{Beta(a_B+1, b_B)}(t)] dt — иная форма, чем в ноутбуке."""
+    A, B = stats.beta(*pa), stats.beta(*pb)
+    B1 = stats.beta(pb[0] + 1, pb[1])
+    m_b = pb[0] / (pb[0] + pb[1])
+    m, s = A.mean(), A.std()
+    lo, hi = max(0.0, m - 12 * s), min(1.0, m + 12 * s)
+    pts = [p for p in (m - 3 * s, m, m + 3 * s) if lo < p < hi]
+    v, _ = integrate.quad(lambda t: A.pdf(t) * (t * B.cdf(t) - m_b * B1.cdf(t)), lo, hi, points=pts or None,
+                          limit=500)
+    return v
+
+
+def _welch(a, b, level=0.95):
+    """Интервал Уэлча для mean(b) − mean(a) по формулам Уэлча–Саттертуэйта (без scipy.ttest_ind)."""
+    na, nb = len(a), len(b)
+    va, vb = a.var(ddof=1) / na, b.var(ddof=1) / nb
+    df = (va + vb) ** 2 / (va ** 2 / (na - 1) + vb ** 2 / (nb - 1))
+    d = b.mean() - a.mean()
+    t = stats.t.ppf(0.5 + level / 2, df)
+    se = math.sqrt(va + vb)
+    return d, d - t * se, d + t * se
+
+
+def _z_pooled(xa, na, xb, nb):
+    p = (xa + xb) / (na + nb)
+    z = (xb / nb - xa / na) / math.sqrt(p * (1 - p) * (1 / na + 1 / nb))
+    return z, stats.norm.sf(z), 2 * stats.norm.sf(abs(z))
+
+
+def _md_tokens(text):
+    """Числа из markdown: десятичные (с e-показателем), денежные суммы и целые ≥ 4 знаков.
+    Возвращает список строк-токенов (пробелы в тысячах удалены)."""
+    out = []
+    for m in re.finditer(r"(?<![\w.])-?\d+\.\d+(?:e-?\d+)?(?![\w])", text):
+        out.append(m.group(0))
+    for m in re.finditer(r"(?<![\w.])(\d{1,3}(?:[   ]\d{3})+|\d+)\s?₽", text):
+        out.append(re.sub(r"[   ]", "", m.group(1)))
+    for m in re.finditer(r"(?<![\w.])\d{4,}(?![\w.])", text):
+        out.append(m.group(0))
+    return out
+
+
+def _md_text(cell):
+    return _src(cell)
+
+
+def _is_exempt(tok):
+    try:
+        v = float(tok)
+    except ValueError:
+        return False
+    return v in EXEMPT_PLAN
 
 
 # ================================================================ INV-1: структура и паспорт
-def test_inv_1_files_exist():
-    """INV-1: существуют README, practice.ipynb, data/generate_data.py и три CSV."""
-    for p in [README, NB, GEN, DATA / "assignments.csv", DATA / "orders.csv", DATA / "truth.csv"]:
-        assert p.is_file(), f"нет файла: {p.relative_to(ROOT)}"
+def test_inv_1_folder_contains_exactly_expected_files():
+    """INV-1: папка П5 существует; в ней ровно README.md, practice.ipynb и data/ с 5 файлами (без кэша Python)."""
+    assert P6.is_dir(), P6
+    names = {p.name for p in P6.iterdir() if p.name != "__pycache__"}
+    assert names == {"README.md", "practice.ipynb", "data"}, names
+    data = {p.name for p in DATA.iterdir() if p.name != "__pycache__"}
+    assert data == {"generate_data.py", "manifest.json", *CSV_NAMES}, data
 
 
-def test_inv_1_h1_and_passport_line():
-    """INV-1: H1 README и cells[0] начинаются с «# П6. »; паспорт — строка спеки — есть в cells[0] (ноутбук
-    не меняется). ENV-60: из README паспорт убран (канон часов/опор — PLAN.md I.П6, test_inv_6_plan_row_p5);
-    строка шапки ноутбука сверяется с PLAN.md здесь. Детектор возврата паспорта в README — красный."""
+def test_inv_1_readme_h1_and_passport_equals_notebook_cell0():
+    """INV-1: H1 README «# П5. Байесовские AB тесты»; паспорт — та же строка, что в cells[0] ноутбука:
+    «Тип: семинар», «Время: 1.5 ч», «Опирается на: 13» (решение формана 2), «Статус: ✅».
+    ENV-60: из README паспорт убран (канон — PLAN.md I.П5); строка шапки ноутбука сверяется с PLAN.md
+    здесь. Детектор возврата паспорта в README — красный."""
     lines = README.read_text(encoding="utf-8").splitlines()
-    assert lines[0] == "# П6. Кластерные AB тесты на практике", lines[0]
-    assert not [l for l in lines if l.startswith("> **Курс:**")], "паспорт вернулся в README П6 (ENV-60)"
-    for mark in ("**Время:**", "**Опирается на:**", "**Статус:**"):
-        assert mark not in "\n".join(lines), f"в README П6 осталось «{mark}»"
-    c0 = _src(_cells()[0])
-    assert c0.startswith("# П6. "), c0[:60]
-    assert PASSPORT in c0.splitlines(), "в cells[0] нет строки паспорта"
-    rows = [l for l in PLAN.read_text(encoding="utf-8").splitlines() if l.startswith("| I.П6 |")]
+    assert lines[0] == "# П5. Байесовские AB тесты", lines[0]
+    passports = [ln for ln in lines if ln.startswith("> **Курс:**")]
+    assert passports == [], f"паспорт вернулся в README П5 (ENV-60): {passports}"
+    for mark in ("**Курс:**", "**Время:**", "**Опирается на:**", "**Статус:**"):
+        assert mark not in "\n".join(lines), f"в README П5 осталось «{mark}»"
+    c0 = _src(_cells()[0]).splitlines()
+    assert c0[0] == "# П5. Байесовские AB тесты", c0[0]
+    pl = [ln for ln in c0 if ln.startswith("> **Курс:**")]
+    assert len(pl) == 1, pl
+    pl = pl[0]
+    assert pl.startswith(PASSPORT_PREFIX) and pl.endswith("✅ готово"), pl
+    rows = [ln for ln in PLAN.read_text(encoding="utf-8").splitlines() if ln.startswith("| I.П5 |")]
     assert len(rows) == 1, rows
     cells = [c.strip() for c in rows[0].strip().strip("|").split("|")]
     deps = ", ".join(x.strip()[2:] for x in cells[4].split(","))
-    assert f"**Время:** {cells[3]} ч · **Опирается на:** {deps} · " in PASSPORT, (cells, PASSPORT)
-    assert cells[-1] == "✅" and "**Статус:** ✅" in PASSPORT, (cells[-1], PASSPORT)
+    assert f"**Время:** {cells[3]} ч · **Опирается на:** {deps} · " in pl, (cells, pl)
+    assert cells[-1] == "✅" and "**Статус:** ✅" in pl, (cells[-1], pl)
 
 
-BLOCK_RE = re.compile(r"^## (\d)\. (.+?)\s*$", re.M)   # заголовки блоков 0–6 (без минут)
-MINUTES_RX = re.compile(r"\(\d+ мин\)")
-PLAN_ROW_RE = re.compile(r"^\| (.+?) \| (.+?) \| (.+?) \|$", re.M)
+def test_inv_1_readme_sections_present():
+    """INV-1: README содержит разделы Обзор, Цели занятия, Пререквизиты, Материалы, Источники; ссылок на папки
+    лекций нет (ADR 0002: «см. занятие 13» текстом); названы три источника спеки."""
+    text = README.read_text(encoding="utf-8")
+    for h in ["## Обзор", "## Цели занятия", "## Пререквизиты", "## Материалы", "## Источники"]:
+        assert h in text, h
+    # ADR 0002: ссылка на лекцию — текстом, без ссылки на папку; буквальная фраза «см. занятие 13» в README не нужна
+    assert re.search(r"занятие 13", text, re.I), "нет текстовой ссылки на занятие 13"
+    assert not re.search(r"\]\(\.\./", text), "ссылка на папку лекции (ADR 0002)"
+    for src in ["Miller", "Gelman", "Stucchio"]:
+        assert src in text, src
 
 
-def _practice():
-    """`env/practice.py`: план фаз практики строится из `metadata.practice` ячеек ноутбука."""
-    spec = importlib.util.spec_from_file_location("env_practice_b13p5", ROOT / "env" / "practice.py")
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
+def test_inv_1_notebook_headings_in_order_with_prefix_compare():
+    """INV-1: заголовки «## » markdown-ячеек в порядке спеки (сравнение префиксом строки)."""
+    heads = [ln for c in _cells() if c["cell_type"] == "markdown" for ln in _src(c).splitlines()
+             if ln.startswith("## ") and not ln.startswith("### ")]
+    assert len(heads) == len(HEADINGS), heads
+    for got, want in zip(heads, HEADINGS):
+        assert got.startswith(want), (got, want)
 
 
-def inv1_time_errors(nb):
-    """INV-1 «минуты практики» (ENV-08-fix3 — замена инварианта «(N мин) в заголовках 0–6, сумма 90»).
-
-    Формат практики менялся решением заказчика 2026-12-11: три контрольные точки по 12 минут работы
-    (specs/ENV-08 §G: 10 + 5 + 3 × (12 + 2 + 3 + 5) + 9 = 90), заголовки блоков показываются на карточке задания
-    под таймером точки, поэтому минуты в них не пишутся. Ожидание: (1) заголовки блоков 0–6 на месте и без «(N мин)»;
-    (2) в `cell-000` есть таблица фаз, построчно равная `analyze_practice` (точка — сумма подфаз `12 + 2 + 3 + 5`);
-    (3) «Итого» = сумма строк = 90. Пустой список = норма.
-    """
-    cells = nb["cells"]
-    errors = []
-    heads = []
-    for c in cells:
-        if c["cell_type"] == "markdown":
-            heads += [(int(m.group(1)), m.group(2)) for m in BLOCK_RE.finditer(_src(c))]
-    if [n for n, _ in heads] != list(range(7)):
-        errors.append(f"заголовки блоков 0–6: {[n for n, _ in heads]}")
-    errors += [f"в заголовке блока {n} есть минуты: {t}" for n, t in heads if MINUTES_RX.search(t)]
-
-    src0 = _src(cells[0])
-    rows = [(a.strip("*"), c.strip("*")) for a, b, c in PLAN_ROW_RE.findall(src0) if not set(b) <= {"-"}]
-    if not rows or rows[0][0] != "Фаза":
-        errors.append("в cell-000 нет таблицы плана с заголовком «Фаза»")
-        return errors
-    rows = rows[1:]
-    info = _practice().analyze_practice(nb)
-    expected, n = [], 0
-    for ph in info["plan"]:
-        name, minutes = ph["title"], str(ph["minutes"])
-        if ph["kind"] == "checkpoint":
-            n += 1
-            name = f"Контрольная точка {n}. {name}"
-            stages = [ph["minutes"], *(s["minutes"] for s in info["stages"] if s["id"] in ("post", "explain", "review"))]
-            minutes = " + ".join(str(m) for m in stages)
-        expected.append((name, minutes))
-    expected.append(("Итого", str(info["total"])))
-    if rows != expected:
-        errors.append(f"таблица плана cell-000 ≠ analyze_practice: {rows} ≠ {expected}")
-        return errors
-    total = sum(sum(int(x) for x in t.split(" + ")) for _, t in rows[:-1])
-    if total != int(rows[-1][1]) or total != 90:
-        errors.append(f"сумма минут таблицы {total} ≠ «Итого» {rows[-1][1]} / 90")
-    return errors
-
-
-def test_inv_1_time_plan_in_cell000_headings_without_minutes():
-    """INV-1 (замена): минуты практики — только в таблице фаз `cell-000`, равной `analyze_practice`; в заголовках
-    блоков 0–6 минут нет; сумма = 90."""
-    assert inv1_time_errors(json.loads(NB.read_text(encoding="utf-8"))) == []
-
-
-def test_inv_1_time_plan_detectors():
-    """Детекторы замены INV-1 (мутации в памяти): «(20 мин)» в заголовке блока, убранная строка таблицы, «Итого» 85,
-    строка с другими минутами — красные."""
-    base = NB.read_text(encoding="utf-8")
-    assert inv1_time_errors(json.loads(base)) == []
-
-    m = json.loads(base)
-    cell = next(c for c in m["cells"] if c["id"] == "cell-019")
-    cell["source"] = [s.replace("## 3. Корректный вывод", "## 3. Корректный вывод (20 мин)") for s in cell["source"]]
-    assert "".join(cell["source"]).count("(20 мин)") == 1
-    errs = inv1_time_errors(m)
-    assert [e for e in errs if e.startswith("в заголовке блока 3 есть минуты")], errs
-
-    m = json.loads(base)
-    src0 = m["cells"][0]["source"]
-    del src0[next(i for i, s in enumerate(src0) if s.startswith("| Подготовка |"))]
-    errs = inv1_time_errors(m)
-    assert [e for e in errs if e.startswith("таблица плана cell-000 ≠ analyze_practice")], errs
-
-    for old, new in (("| **Итого** | 0–6 | **90** |", "| **Итого** | 0–6 | **85** |"),
-                     ("| Разминка | вопросы без ноутбука | 10 |", "| Разминка | вопросы без ноутбука | 5 |"),
-                     ("| 1. Наивный анализ | 12 + 2 + 3 + 5 |", "| 1. Наивный анализ | 12 + 2 + 3 + 3 |")):
-        m = json.loads(base)
-        src0 = m["cells"][0]["source"]
-        hits = sum(s.count(old) for s in src0)
-        assert hits == 1, (old, hits)
-        m["cells"][0]["source"] = [s.replace(old, new) for s in src0]
-        errs = inv1_time_errors(m)
-        assert [e for e in errs if e.startswith(("таблица плана", "сумма минут"))], (old, errs)
-
-
-CHECK_RE = re.compile(r"^#{1,6} Проверьте себя\s*$", re.M)           # заголовок ровно «Проверьте себя»
-ANSWER_RE = re.compile(r"^#{1,6} Ответы к .Проверьте себя.\s*$", re.M)  # «#### Ответы к „Проверьте себя“» (C.7)
-QUESTION_RE = re.compile(r"^\*\*(\d+)\.\s", re.M)
-
-
-def check_errors(cells):
-    """INV-1 «Проверьте себя» (пустой список = норма). ENV-25b: ENV-08a-fix (f18ec5a) по specs/ENV-08.md (ревизия 1,
-    §C.7) разделила блок на две ячейки — cell-041 с вопросами без <details> (ответы утекали в студенческую версию,
-    вердикт reviewer-ENV-08a.md FAIL) и сразу за ней cell-041b (role=discussion) с ответами. Ожидание: ячейка с
-    заголовком ровно одна, вопросы в ней — ряд 1..n, в ней нет <details>; в следующей markdown-ячейке ровно n ответов
-    (≥ 4), её роль — discussion (вырезается у студента)."""
-    errs = []
-    idx = [i for i, c in enumerate(cells) if c["cell_type"] == "markdown" and CHECK_RE.search(_src(c))]
-    if len(idx) != 1:
-        return [f"ячейки с заголовком «Проверьте себя»: {idx}"]
-    i = idx[0]
-    qs = [int(n) for n in QUESTION_RE.findall(_src(cells[i]))]
-    if "<details>" in _src(cells[i]):
-        errs.append(f"{cells[i].get('id')}: в ячейке вопросов есть <details> (C.7: ответы выносятся)")
-    nxt = cells[i + 1] if i + 1 < len(cells) else {}
-    answers = _src(nxt).count("<details>") if nxt.get("cell_type") == "markdown" else 0
-    if not qs or qs != list(range(1, len(qs) + 1)):
-        errs.append(f"вопросы в {cells[i].get('id')} не образуют ряд 1..n: {qs}")
-    if answers != len(qs) or answers < 4:
-        errs.append(f"ответов {answers} в следующей ячейке ({nxt.get('id')}), вопросов {len(qs)}: C.7 — поровну, ≥ 4")
-    if nxt.get("cell_type") != "markdown" or not ANSWER_RE.search(_src(nxt)):
-        errs.append(f"следующая ячейка ({nxt.get('id')}) — не «Ответы к «Проверьте себя»» (C.7)")
-    if nxt.get("metadata", {}).get("practice", {}).get("role") != "discussion":
-        errs.append(f"{nxt.get('id')}: роль не discussion — ответы останутся у студента")
-    return errs
-
-
-def test_inv_1_proverte_sebya_heading_has_4plus_details():
-    """INV-1: заголовок «Проверьте себя» и ≥ 4 <details> с ответами (ENV-25b: в следующей ячейке, §C.7 specs/ENV-08)."""
-    errs = check_errors(_cells())
-    assert not errs, "\n".join(errs)
-
-
-def _rev_cells(rev):
-    return json.loads(le.rev_text(rev, NB.relative_to(ROOT).as_posix()))["cells"]
-
-
-def test_inv_1_answers_split_is_env08a_fix_and_live():
-    """ENV-25b (защита записи о разделе «Проверьте себя»): (1) раздел сделан коммитом задачи ENV-08a-fix; (2) до него
-    блок был одной ячейкой с тем же числом вопросов и ответов; (3) запись живая: на родителе коммита новая проверка
-    красная — <details> в ячейке вопросов; (4) детекторы: потерянный ответ, второй заголовок, роль не discussion и
-    ответы не в следующей ячейке — красные."""
-    rel = NB.relative_to(ROOT).as_posix()
-    split = [(h, s) for h, s in le._log(rel, "HEAD")
-             if le.has_file(f"{h}^", rel) and "cell-041b" not in le.rev_text(f"{h}^", rel)
-             and "cell-041b" in le.rev_text(h, rel)]
-    assert len(split) == 1 and le.is_task(split[0][1], "ENV-08a-fix"), [(h[:7], s) for h, s in split[:3]]
-    sha = split[0][0]
-    before, after = _rev_cells(f"{sha}^"), _rev_cells(sha)
-    old_idx = [i for i, c in enumerate(before) if c["cell_type"] == "markdown" and CHECK_RE.search(_src(c))]
-    assert len(old_idx) == 1, old_idx
-    b = before[old_idx[0]]
-    j = next(k for k, c in enumerate(after) if c.get("id") == b.get("id"))   # индексы сдвинул cell-027b (C.6)
-    print(f"\nENV-08a-fix {sha[:9]}: до — {b.get('id')} с {len(QUESTION_RE.findall(_src(b)))} вопросами и "
-          f"{_src(b).count('<details>')} <details>; после — {check_errors(after)}")
-    assert len(QUESTION_RE.findall(_src(b))) == len(QUESTION_RE.findall(_src(after[j]))) >= 4
-    assert _src(b).count("<details>") == _src(after[j + 1]).count("<details>") >= 4
-    assert not check_errors(after) and le.foreign_commits(rel, f"{sha}^", "ENV-08a-fix", sha) == []
-    old = check_errors(before)
-    assert old and any("<details>" in e for e in old), old
-    cid = next(c.get("id") for c in after if c["cell_type"] == "markdown" and CHECK_RE.search(_src(c)))
-    i = next(k for k, c in enumerate(after) if c.get("id") == cid)
-
-    def run(fn):
-        bad = copy.deepcopy(after)
-        fn(bad)
-        return check_errors(bad)
-
-    assert any("ответов 4" in e for e in run(
-        lambda cs: cs[i + 1].__setitem__("source", _src(cs[i + 1]).replace("<details>", "", 1))))
-    assert run(lambda cs: cs[i + 1]["source"].append("\n### Проверьте себя\n"))[0].startswith("ячейки с заголовком")
-    assert any("роль не discussion" in e for e in run(
-        lambda cs: cs[i + 1]["metadata"]["practice"].__setitem__("role", "task")))
-    assert any("ответов 0" in e for e in run(
-        lambda cs: cs.insert(i + 1, {"cell_type": "markdown", "source": "слово"})))
-
-
-def test_inv_1_rubric_five_criteria_one_key():
-    """INV-1: рубрика — таблица из 5 строк критериев, ровно в одной стоит «ключевой» (Единица анализа)."""
+def test_inv_1_plan_table_minutes_are_integers_and_sum_90():
+    """INV-1: таблица «План занятия» в «Подготовке» — `| Блок | Минуты |`, целые минуты, строки совпадают со спекой,
+    сумма 90."""
     cells = _cells()
-    idx = [i for i, c in enumerate(cells) if c["cell_type"] == "markdown" and "| Критерий |" in _src(c)]
-    assert len(idx) == 1, idx
-    rows = [ln for ln in _src(cells[idx[0]]).splitlines() if ln.startswith("|")]
-    body = rows[2:]  # шапка и разделитель
+    prep = _src(cells[1])
+    rows = [ln for ln in prep.splitlines() if ln.startswith("|") and "---" not in ln][1:]
+    parsed = {}
+    for r in rows:
+        cols = [c.strip() for c in r.strip("|").split("|")]
+        parsed[cols[0]] = cols[1]
+    assert set(parsed) == set(PLAN_TABLE), sorted(parsed)
+    for k, v in parsed.items():
+        assert re.fullmatch(r"\d+", v), (k, v)
+    assert {k: int(v) for k, v in parsed.items()} == PLAN_TABLE
+    assert sum(int(v) for v in parsed.values()) == 90
+
+
+def test_inv_1_solution_cells_form_hidden_followed_by_check_with_assert():
+    """INV-1: ячеек «# @title Решение» ≥ 6; у каждой cellView == form и source_hidden True; сразу за ней ячейка
+    «# Проверка» с assert."""
+    cells = _cells()
+    sol = [i for i, c in enumerate(cells) if c["cell_type"] == "code" and _src(c).startswith("# @title Решение")]
+    assert len(sol) >= 6, len(sol)
+    for i in sol:
+        md = cells[i]["metadata"]
+        assert md.get("cellView") == "form", (i, md.get("cellView"))
+        assert md.get("jupyter", {}).get("source_hidden") is True, (i, md.get("jupyter"))
+        nxt = cells[i + 1]
+        assert nxt["cell_type"] == "code" and _src(nxt).startswith("# Проверка"), i
+        assert "assert " in _src(nxt), f"в «Проверке» после решения {i} нет assert"
+    checks = [i for i, c in enumerate(cells) if c["cell_type"] == "code" and _src(c).startswith("# Проверка")]
+    assert len(checks) == CHECK_CELLS_EXPECTED, checks
+
+
+def test_inv_1_details_after_check_cells_is_strict():
+    """INV-1 (строго, как в спеке: «После каждой `# Проверка` — markdown `<details><summary>Разбор</summary>`»):
+    сразу за каждой «# Проверка» стоит markdown-ячейка с «Разбор» в <details>."""
+    cells = _cells()
+    checks = [i for i, c in enumerate(cells) if c["cell_type"] == "code" and _src(c).startswith("# Проверка")]
+    bad = []
+    for i in checks:
+        nxt = cells[i + 1]
+        ok = nxt["cell_type"] == "markdown" and "<details>" in _src(nxt) and "Разбор" in _src(nxt)
+        if not ok:
+            bad.append((i, nxt["cell_type"], _src(nxt)[:40].replace("\n", " ")))
+    assert not bad, f"после «# Проверка» не сразу «Разбор»: {bad}"
+
+
+def test_inv_1_details_after_check_cells_before_next_task_lenient():
+    """INV-1 (мягко, для сравнения): за каждой «# Проверка» до следующего «### Задание» или «## » есть «Разбор»."""
+    cells = _cells()
+    checks = [i for i, c in enumerate(cells) if c["cell_type"] == "code" and _src(c).startswith("# Проверка")]
+    for i in checks:
+        found = False
+        for j in range(i + 1, len(cells)):
+            c = cells[j]
+            if c["cell_type"] == "markdown":
+                s = _src(c)
+                if "<details>" in s and "Разбор" in s:
+                    found = True
+                    break
+                if s.startswith("### Задание") or s.startswith("## "):
+                    break
+        assert found, f"нет «Разбор» после проверки {i}"
+
+
+def test_inv_1_proverte_sebya_has_4plus_details():
+    """INV-1: раздел «Проверьте себя» — ≥ 4 <details> (фактически 5 вопросов A–D с ответом)."""
+    cells = _cells()
+    idx = _sections(cells)["Проверьте себя"]
+    n = sum(_src(cells[i]).count("<details>") for i in idx)
+    assert n >= 4, n
+
+
+def test_inv_1_rubric_five_criteria_one_key_scale_0_1_2_and_etalon():
+    """INV-1: «## 7» содержит «### Рубрика» — таблица 5 критериев, столбцы «0», «1», «2», ровно один «(ключевой)»
+    (первый критерий); «### Эталон» с <details>; «Как эталон набирает 10 из 10» есть."""
+    cells = _cells()
+    sec = _sections(cells)["7. Письменный вывод"]
+    text = "\n".join(_src(cells[i]) for i in sec if cells[i]["cell_type"] == "markdown")
+    assert "### Рубрика" in text and "### Эталон" in text and "Как эталон набирает 10 из 10" in text
+    tab = [ln for ln in text.splitlines() if ln.startswith("|")]
+    head = [c.strip() for c in tab[0].strip("|").split("|")]
+    assert head[0] == "Критерий" and head[1:] == ["0 — не достигнут", "1 — частично", "2 — достигнут"], head
+    body = tab[2:]
     assert len(body) == 5, f"строк критериев: {len(body)}"
-    key = [r for r in body if "ключевой" in r]
-    assert len(key) == 1, key
-    assert key[0].startswith("| Единица анализа"), key[0]
+    keys = [r for r in body if "(ключевой)" in r]
+    assert len(keys) == 1 and body[0] == keys[0], keys
+    etalon = [i for i in sec if "### Эталон" in _src(cells[i])]
+    assert etalon and "<details>" in _src(cells[etalon[0]]), "эталон не в <details>"
 
 
-def test_inv_1_etalon_details_after_rubric():
-    """INV-1: после рубрики есть <details> с подстрокой «Эталон»."""
+def test_inv_1_no_pymc_arviz_alpha_beta_parametrization():
+    """INV-1: нет pymc/arviz (ни в коде, ни в тексте ноутбука), нет α/β как параметров приора (Beta(α / Beta(\\alpha)."""
     cells = _cells()
-    rub = [i for i, c in enumerate(cells) if c["cell_type"] == "markdown" and "| Критерий |" in _src(c)][0]
-    et = [i for i, c in enumerate(cells) if c["cell_type"] == "markdown"
-          and "<details>" in _src(c) and "Эталон" in _src(c)]
-    assert et and et[0] > rub, (rub, et)
-
-
-def test_inv_1_code_has_cov_type_cluster():
-    """INV-1: в коде ноутбука есть cov_type="cluster" или cov_type='cluster'."""
-    code = "\n".join(_src(c) for c in _cells() if c["cell_type"] == "code")
-    assert re.search(r"cov_type\s*=\s*[\"']cluster[\"']", code)
-
-
-def test_inv_1_markdown_refers_to_lecture12():
-    """INV-1: в markdown есть ссылка «лекция 12» и строки «Цена кластеризации», «Как анализировать»."""
-    md = "\n".join(_src(c) for c in _cells() if c["cell_type"] == "markdown")
-    assert re.search(r"лекци[яи]\s+12\b", md), "нет «лекция 12»"
-    assert "Цена кластеризации" in md
-    assert "Как анализировать" in md
+    text = "\n".join(_src(c) for c in cells) + "\n" + README.read_text(encoding="utf-8")
+    low = text.lower()
+    assert "pymc" not in low and "arviz" not in low
+    assert not re.search(r"Beta\(\s*(α|\\alpha)", text), "параметр приора назван α"
+    for c in cells:
+        if c["cell_type"] == "code":
+            assert not re.search(r"^\s*(import|from)\s+(pymc|arviz)", _src(c), re.M)
 
 
 def test_inv_1_code_imports_whitelist():
-    """INV-1: импорты code-ячеек только из {numpy, pandas, scipy, statsmodels, pathlib, urllib, math, io, matplotlib}."""
-    bad = []
-    for i, c in enumerate(_cells()):
-        if c["cell_type"] != "code":
-            continue
-        for node in ast.walk(ast.parse(_src(c))):
-            if isinstance(node, ast.Import):
-                mods = [a.name for a in node.names]
-            elif isinstance(node, ast.ImportFrom) and node.level == 0:
-                mods = [node.module or ""]
-            else:
-                continue
-            bad += [(i, m) for m in mods if m.split(".")[0] not in ALLOWED_IMPORTS]
-    assert not bad, bad
+    """INV-1: импорты кода ноутбука и генератора — только numpy, pandas, scipy, matplotlib и стандартная библиотека."""
+    allowed = {"numpy", "pandas", "scipy", "matplotlib", "pathlib", "urllib", "argparse", "math", "io", "json",
+               "sys", "datetime", "schema", "schema_convert"}   # ENV-37 §E: манифест через env/schema, дата дня
+    sources = [_src(c) for c in _cells() if c["cell_type"] == "code"] + [GEN.read_text(encoding="utf-8")]
+    for s in sources:
+        for m in re.finditer(r"^\s*(?:from|import)\s+([\w.]+)", s, re.M):
+            assert m.group(1).split(".")[0] in allowed, m.group(0)
 
 
-def test_inv_1_assignment_mechanism_per_task():
-    """Требуемый результат: каждое задание — формулировка → ячейка решения (tags solution) → «Проверка» с assert →
-    <details>Разбор</details>. Заглушка — 6 ячеек с raise NotImplementedError (блоки 0–5).
-    Примечание: в блоке 3 между «Проверкой» и «Разбором» стоят текст и вычисление эмпирического DE (отступление)."""
+def test_inv_1_readme_goals_equal_notebook_goals():
+    """INV-1: цели README (≤ 2) совпадают с целями шапки ноутбука (после нормализации пробелов и маркеров)."""
+    def norm(s):
+        return re.sub(r"\s+", " ", re.sub(r"^\s*(?:[-*]|\d+\.)\s*", "", s)).strip()
+    r_lines = README.read_text(encoding="utf-8").splitlines()
+    i = r_lines.index("## Цели занятия")
+    goals_r = []
+    for ln in r_lines[i + 1:]:
+        if ln.startswith("## "):
+            break
+        if ln.strip():
+            goals_r.append(norm(ln))
+    c0 = _src(_cells()[0]).splitlines()
+    j = next(k for k, ln in enumerate(c0) if ln.startswith("**Цели**"))
+    goals_nb = []
+    for ln in c0[j + 1:]:
+        if re.match(r"^\d+\.", ln):
+            goals_nb.append(norm(ln))
+        elif ln.strip() == "" and goals_nb:
+            break
+    assert 1 <= len(goals_r) <= 2, goals_r
+    assert set(goals_r) == set(goals_nb), (goals_r, goals_nb)
+
+
+def test_inv_1_no_warmup_bank_and_no_extra_folder_bank():
+    """INV-1: блока «Разминка» нет (заменён «Проверьте себя»), папки bank/ в П5 нет."""
     cells = _cells()
-    stubs = [i for i, c in enumerate(cells) if c["cell_type"] == "code" and "raise NotImplementedError" in _src(c)]
-    assert len(stubs) == 6, stubs
-    for i in stubs:
-        prev, sol, chk = cells[i - 1], cells[i + 1], cells[i + 2]
-        assert prev["cell_type"] == "markdown" and "### Задание" in _src(prev), f"нет формулировки перед {i}"
-        assert "solution" in sol.get("metadata", {}).get("tags", []), f"после заглушки {i} нет ячейки solution"
-        assert chk["cell_type"] == "code" and _src(chk).lstrip().startswith("# Проверка")
-        assert "assert" in _src(chk), f"в «Проверке» после {i} нет assert"
-        nxt = next(j for j in range(i + 3, len(cells))
-                   if cells[j]["cell_type"] == "markdown" and "<details>" in _src(cells[j]))
-        assert "Разбор" in _src(cells[nxt]), f"после «Проверки» {i} нет Разбора"
-        assert nxt - (i + 2) <= 3, f"между «Проверкой» и «Разбором» после {i} больше 2 ячеек: {nxt - (i + 2)}"
+    assert not any(_src(c).startswith("## Разминка") for c in cells if c["cell_type"] == "markdown")
+    assert not (P6 / "bank").exists()
 
 
-# ================================================================ INV-2: данные и генератор
-def test_inv_2a_generator_reproducible_bytes(tmp_path):
-    """INV-2(а): два запуска с одним SEED (--out во временные папки) дают побайтно равные CSV и truth.csv;
-    байты совпадают и с файлами в data/."""
-    outs = []
-    for name in ("run1", "run2"):
-        d = tmp_path / name
-        proc = subprocess.run([sys.executable, "-I", str(GEN), "--out", str(d)], capture_output=True,
-                              text=True, encoding="utf-8", stdin=subprocess.DEVNULL, timeout=300)
-        assert proc.returncode == 0, proc.stderr[-2000:]
-        outs.append(d)
-    for f in ["assignments.csv", "orders.csv", "truth.csv"]:
-        a, b, repo = (outs[0] / f).read_bytes(), (outs[1] / f).read_bytes(), (DATA / f).read_bytes()
-        assert a == b, f"{f}: два запуска различаются"
-        assert a == repo, f"{f}: не совпадает с файлом в data/"
+def test_inv_1_seven_tasks_six_with_assert_plus_written():
+    """INV-1: «### Задание» 1–7 (шесть с assert-проверкой, седьмое письменное), доп. задание отдельно."""
+    cells = _cells()
+    tasks = [ln for c in cells if c["cell_type"] == "markdown" for ln in _src(c).splitlines()
+             if re.match(r"^### Задание \d\.", ln)]
+    assert len(tasks) == 7, tasks
 
 
-def test_inv_2b_truth_keys_seed_and_recomputed_values():
-    """INV-2(б): в truth.csv есть обязательные ключи (+ placebo_seed по решению формана 2); seed == SEED модуля;
-    производные значения пересчитаны тестом из CSV по формулам спеки (rtol 1e-9)."""
-    t = _truth()
-    assert set(t.index) == set(TRUTH_REQUIRED) | set(TRUTH_EXTRA), sorted(set(t.index) ^ set(TRUTH_REQUIRED + TRUTH_EXTRA))
-    gen = _gen()
-    assert int(t["seed"]) == gen.SEED
-    A = pd.read_csv(DATA / "assignments.csv")
-    O = pd.read_csv(DATA / "orders.csv")
-    df = O.merge(A, on="store_id", validate="many_to_one")
-    sizes = O.groupby("store_id").size().astype(float)
-    k = len(sizes)
-    m_bar = sizes.mean()
-    cv = sizes.std(ddof=0) / m_bar  # ddof = 0, как в лекции 12 (решение кодера, п. 6 отчёта)
-    sigma_u = 8.0 * math.sqrt(ICC / (1 - ICC))
-    icc_se = math.sqrt(2 * (1 - ICC) ** 2 * (1 + (m_bar - 1) * ICC) ** 2 / (m_bar * (m_bar - 1) * (k - 1)))
-    de_eq = 1 + (m_bar - 1) * ICC
-    de_un = 1 + ((1 + cv ** 2) * m_bar - 1) * ICC
-    a = df.loc[df.group == "A", "delivery_min"]
-    b = df.loc[df.group == "B", "delivery_min"]
-    naive_p = stats.ttest_ind(b, a, equal_var=False).pvalue
-    df["B"] = (df.group == "B").astype(float)
-    fit = smf.ols("delivery_min ~ B", df).fit(cov_type="cluster", cov_kwds={"groups": df["store_id"]}, use_t=True)
-    means = df.groupby("store_id")["delivery_min"].mean()
-    grp = A.set_index("store_id")["group"]
-    agg_p = stats.ttest_ind(means[grp[means.index] == "B"], means[grp[means.index] == "A"]).pvalue
-    exp = {
-        "k": k, "m_mean_realized": m_bar, "cv_realized": cv, "icc": ICC, "sigma_u": sigma_u,
-        "theta": 0.0, "de_equal": de_eq, "de_unequal": de_un, "icc_se": icc_se, "icc_tol": 3 * icc_se,
-        "naive_p": naive_p, "cluster_p": fit.pvalues["B"], "agg_p": agg_p,
-    }
-    for key, val in exp.items():
-        assert np.isclose(_tf(t, key), val, rtol=1e-9, atol=0), f"{key}: truth={_tf(t, key)} пересчёт={val}"
-    assert _tf(t, "sigma_e") == 8.0
-    assert int(t["placebo_reps"]) == 1000
+# ================================================================ INV-2: числа markdown против выводов (по значению)
+def _pool_and_tokens():
+    cells = _cells()
+    sec = _sections(cells)
+    pool_names = ["Подготовка"] + [n for n in sec if re.match(r"^[1-7]\. ", n)] + ["Проверьте себя"]
+    pool_names = [n for n in pool_names if n not in NOT_CHECKED_SECTIONS]
+    pool = _code_in(cells, pool_names)
+    md_names = [n for n in sec if re.match(r"^[2-7]\. ", n) or n == "Итоги"]
+    items = []
+    for n in md_names:
+        for i in sec[n]:
+            if cells[i]["cell_type"] == "markdown":
+                for t in _md_tokens(_md_text(cells[i])):
+                    items.append((n, i, t))
+    return cells, sec, pool, items
 
 
-def test_inv_2c_csv_columns_unique_and_20_20():
-    """INV-2(в): только перечисленные столбцы; order_id уникален; ровно 20/20 дарксторов; delivery_min > 0."""
-    A = pd.read_csv(DATA / "assignments.csv")
-    O = pd.read_csv(DATA / "orders.csv")
-    assert list(A.columns) == ["store_id", "group"], list(A.columns)
-    assert list(O.columns) == ["order_id", "store_id", "delivery_min"], list(O.columns)
-    assert O["order_id"].is_unique
-    assert set(A["group"]) == {"A", "B"}
-    assert A["store_id"].is_unique and len(A) == 40
-    assert A["group"].value_counts().to_dict() == {"A": 20, "B": 20}
-    assert set(O["store_id"]) <= set(A["store_id"])
-    assert O["delivery_min"].min() > 0
-    assert list((DATA / "truth.csv").read_text(encoding="utf-8").splitlines()[0].split(",")) == ["scope", "key", "value", "kind", "unit"]
+def test_inv_2_markdown_numbers_confirmed_by_outputs_by_value():
+    """INV-2: десятичные числа, денежные суммы и целые ≥ 4 знаков из markdown разделов 2–7 и «Итоги» подтверждаются
+    выводами ячеек разделов 1–7 по значению (tests/numcheck.py, допуск половины последнего знака); значения
+    из plan.csv и параметров приоров не сверяются (кроме как знаки в тексте)."""
+    cells, sec, pool, items = _pool_and_tokens()
+    assert pool, "нет code-ячеек разделов 1–7 для сверки"
+    assert items, "в markdown разделов 2–7 не найдено ни одного числа"
+    unconf = sorted({t for _, _, t in items
+                     if not _is_exempt(t.replace(" ", "")) and not numcheck.confirm(t, pool, ("id", "neg"))})
+    assert not unconf, f"числа markdown без подтверждения в выводах: {unconf}"
 
 
-# ================================================================ INV-3: генератор на многих повторах (slow)
-@pytest.mark.slow
-def test_inv_3_generator_runs_c0_c5_without_exceptions(tmp_path):
-    """INV-3: запуск генератора проходит C0–C5 без исключений (код 0, строка «C0–C5 выполнены»)."""
-    proc = subprocess.run([sys.executable, "-I", str(GEN), "--out", str(tmp_path)], capture_output=True,
-                          text=True, encoding="utf-8", stdin=subprocess.DEVNULL, timeout=300)
-    assert proc.returncode == 0, proc.stderr[-2000:]
-    assert "C0–C5 выполнены" in proc.stdout, proc.stdout[-1000:]
-    assert "Traceback" not in proc.stderr
-
-
-def _placebo_independent(A, O, reps, pseed):
-    """Независимый пересчёт долей p < α: Welch по заказам (scipy), CR1 — statsmodels (cov_type='cluster',
-    use_t=True), Стьюдент по средним дарксторов (scipy). Перестановки — то же правило, что в ключе."""
-    stores = sorted(A["store_id"])
-    codes = pd.Categorical(O["store_id"], categories=stores).codes
-    y = O["delivery_min"].to_numpy(float)
-    k = len(stores)
-    cnt = np.zeros(3)
-    sums = np.bincount(codes, weights=y, minlength=k)
-    means = sums / np.bincount(codes, minlength=k)
-    rng = np.random.default_rng(pseed)
-    treated = np.argsort(rng.random((reps, k)), axis=1) < k // 2
-    X = np.ones((len(y), 2))
-    for r in range(reps):
-        tr = treated[r]
-        B = tr[codes]
-        p_naive = stats.ttest_ind(y[B], y[~B], equal_var=False).pvalue
-        X[:, 1] = B
-        fit = sm.OLS(y, X).fit(cov_type="cluster", cov_kwds={"groups": codes}, use_t=True)
-        p_cl = fit.pvalues[1]
-        p_agg = stats.ttest_ind(means[tr], means[~tr]).pvalue
-        cnt += [p_naive < ALPHA, p_cl < ALPHA, p_agg < ALPHA]
-    return cnt / reps
-
-
-@pytest.mark.slow
-def test_inv_3_placebo_rates_recomputed_and_c5_bounds():
-    """INV-3: placebo_*_rate в truth совпадают с независимым пересчётом (abs 1e-12) на том же seed;
-    C5: наивная ≥ 0.40, нижняя граница Уилсона 99% > 0.20, кластерная и агрегатная ∈ [0.025; 0.0838]."""
-    t = _truth()
-    A = pd.read_csv(DATA / "assignments.csv")
-    O = pd.read_csv(DATA / "orders.csv")
-    reps = int(t["placebo_reps"])
-    rates = _placebo_independent(A, O, reps, int(t["placebo_seed"]))
-    for name, key in [(0, "placebo_naive_rate"), (1, "placebo_cluster_rate"), (2, "placebo_agg_rate")]:
-        assert abs(rates[name] - _tf(t, key)) <= 1e-12, f"{key}: truth={_tf(t, key)} пересчёт={rates[name]}"
-    naive, cl, agg = rates
-    mcse = math.sqrt(ALPHA * (1 - ALPHA) / reps)
-    lo, hi = max(0.025, ALPHA - (0.02 + 2 * mcse)), min(0.085, ALPHA + (0.02 + 2 * mcse))
-    assert round(hi, 4) == 0.0838 and lo == 0.025, (lo, hi)  # полоса решения формана 2
-    assert naive >= 0.40, f"наивная доля {naive}"
-    assert _wilson_low(naive, reps) > 0.20, _wilson_low(naive, reps)
-    assert lo <= cl <= hi, f"кластерная доля {cl} вне [{lo}; {hi}]"
-    assert lo <= agg <= hi, f"агрегатная доля {agg} вне [{lo}; {hi}]"
-
-
-@pytest.mark.slow
-def test_inv_3_stability_20_seeds():
-    """INV-3: на 20 seed (SEED+1…SEED+20, reps = 300) медиана наивной доли ≥ 0.40, медиана кластерной ∈ [0.02, 0.10]."""
-    gen = _gen()
-    naive, cl = [], []
-    for s in range(gen.SEED + 1, gen.SEED + 21):
-        A, O = gen.generate(s)
-        r = gen.placebo(A, O, reps=300, seed=s)
-        naive.append(r["naive"])
-        cl.append(r["cluster"])
-    med_n, med_c = float(np.median(naive)), float(np.median(cl))
-    assert med_n >= 0.40, f"медиана наивной {med_n}, значения {naive}"
-    assert 0.02 <= med_c <= 0.10, f"медиана кластерной {med_c}, значения {cl}"
-
-
-# ================================================================ INV-4: исполняемость ноутбука (slow)
-RUNNER = r"""
-import json, shutil, sys, tempfile, pathlib
-from datetime import datetime
-import nbformat
-from nbclient import NotebookClient
-src, out = sys.argv[1], sys.argv[2]
-work = pathlib.Path(tempfile.mkdtemp())
-dst = work / "P5"
-shutil.copytree(src, dst)
-def run(nb, tag):
-    client = NotebookClient(nb, timeout=60, kernel_name="python3", allow_errors=True,
-                            resources={"metadata": {"path": str(dst)}})
-    client.execute()
-    rows = []
-    for c in nb.cells:
-        if c.cell_type != "code":
+def test_inv_2_code_cells_sections_1_to_7_have_outputs():
+    """INV-2: у code-ячеек разделов 1–7 есть вывод (пустых outputs нет)."""
+    cells = _cells()
+    sec = _sections(cells)
+    empty = []
+    for n in sec:
+        if not re.match(r"^[1-7]\. ", n):
             continue
-        ex = c.get("metadata", {}).get("execution", {})
-        t0, t1 = ex.get("iopub.execute_input"), ex.get("shell.execute_reply")
-        dur = None
-        if t0 and t1:
-            dur = (datetime.fromisoformat(t1.replace("Z", "+00:00")) - datetime.fromisoformat(t0.replace("Z", "+00:00"))).total_seconds()
-        errs = [{"ename": o.get("ename"), "evalue": o.get("evalue")} for o in c.get("outputs", [])
-                if o.get("output_type") == "error"]
-        rows.append({"id": c.get("id"), "dur": dur, "errors": errs})
-    return rows
-nb = nbformat.read(str(dst / "practice.ipynb"), as_version=4)
-full = run(nb, "full")
-stub = nbformat.read(str(dst / "practice.ipynb"), as_version=4)
-stub.cells = [c for c in stub.cells if "solution" not in c.get("metadata", {}).get("tags", [])]
-stubres = run(stub, "stub")
-json.dump({"full": full, "stub": stubres}, open(out, "w", encoding="utf-8"), ensure_ascii=False)
-shutil.rmtree(work, ignore_errors=True)
-"""
+        for i in sec[n]:
+            c = cells[i]
+            if c["cell_type"] == "code" and not c.get("outputs"):
+                empty.append(i)
+    assert not empty, f"code-ячейки без вывода: {empty}"
+
+
+def test_inv_2_numcheck_detects_a_wrong_number():
+    """INV-2 (защита детектора): неверное число не проходит сверку (например, 0.9147 против 0.9148)."""
+    cells, sec, pool, _ = _pool_and_tokens()
+    assert numcheck.confirm("0.9147", pool, ("id",))
+    assert not numcheck.confirm("0.9148", pool, ("id",))
+    assert not numcheck.confirm("1169", pool, ("id",))
+
+
+# ================================================================ INV-3: данные и генератор (быстрый)
+@pytest.fixture(scope="module")
+def gen_mod():
+    return _gen()
 
 
 @pytest.fixture(scope="module")
-def nb_runs(tmp_path_factory):
-    """Исполняет ноутбук (полный) и его копию без решений (заглушки) в подпроцессе: stdin=DEVNULL, таймаут 300 с."""
-    out = tmp_path_factory.mktemp("nbrun") / "runs.json"
-    proc = subprocess.run([sys.executable, "-I", "-c", RUNNER, str(P5), str(out)], capture_output=True,
-                          text=True, encoding="utf-8", stdin=subprocess.DEVNULL, timeout=300)
+def gen_run(gen_mod):
+    return gen_mod.generate()
+
+
+def test_inv_3_generate_twice_equal(gen_mod):
+    """INV-3: generate() дважды даёт равные DataFrame (users, plan, second_run, truth)."""
+    a = gen_mod.generate()
+    b = gen_mod.generate()
+    for x, y in zip(a, b):
+        pd.testing.assert_frame_equal(x, y)
+
+
+def test_inv_3_generate_equals_committed_csv(gen_run):
+    """INV-3: DataFrame из generate() равны закоммиченным csv (assert_frame_equal)."""
+    users, plan, second_run, truth = gen_run
+    for df, name in zip([users, plan, second_run, truth], CSV_NAMES):
+        ref = pd.read_csv(DATA / name)
+        pd.testing.assert_frame_equal(df.reset_index(drop=True), ref, check_dtype=True)
+
+
+def test_inv_3_check_scenario_passes_and_scenario_constants(gen_mod, gen_run):
+    """INV-3: check_scenario (C1–C6) не падает; константы сценария: θ_A = 0.040, θ_B = 0.046, 2000/день, 14 дней,
+    V = 1500, N_h = 200 000, ε₽ = 5000; SEED = 3, EARLY_DAYS = 1 (отступления кодера, ADR 0032 D6)."""
+    assert gen_mod.THETA_A == 0.040 and gen_mod.THETA_B == 0.046
+    assert gen_mod.USERS_PER_DAY == 2000 and gen_mod.DAYS == 14
+    assert gen_mod.V_RUB == 1500 and gen_mod.N_H == 200_000 and gen_mod.EPS_RUB == 5_000
+    assert gen_mod.SEED == SEED_CHECKED_MAX and gen_mod.EARLY_DAYS == 1
+    res = gen_mod.check_scenario(*gen_run)
+    assert res["p_final_flat"] > 0.99 and res["loss_rub_final_flat"] < 5000
+
+
+def test_inv_3_truth_has_seven_parameters_and_matches_constants(gen_mod):
+    """INV-3: truth.csv полон (theta_A, theta_B, theta2_A, theta2_B, V2_A, V2_B, V_rub); theta_A/theta_B = константы."""
+    truth = pd.read_csv(DATA / "truth.csv").set_index("key")["value"]
+    assert list(truth.index) == ["theta_A", "theta_B", "theta2_A", "theta2_B", "V2_A", "V2_B", "V_rub", "start_date"]
+    assert float(truth["theta_A"]) == gen_mod.THETA_A and float(truth["theta_B"]) == gen_mod.THETA_B
+    assert truth["V2_A"] != truth["V2_B"], "в ключе V второго запуска различаются (P6-T4)"
+
+
+def test_inv_3_plan_fixed_before_day_one():
+    """INV-3: plan.csv.fixed_on раньше даты дня 1 (START_DATE генератора); в plan.csv ровно 9 параметров спеки."""
+    gen = _gen()
+    plan = _plan()
+    assert set(plan["parameter"]) == {"eps_rub", "V_rub", "N_h", "prior_flat_a", "prior_flat_b",
+                                      "prior_weak_a", "prior_weak_b", "prior_strong_a", "prior_strong_b"}
+    fixed = pd.to_datetime(plan["fixed_on"]).max()
+    assert fixed < pd.Timestamp(gen.START_DATE), (fixed, gen.START_DATE)
+
+
+def test_inv_3_csv_structure_and_repro_bytes(tmp_path):
+    """INV-3: csv — заявленные столбцы; повторный main() во временную папку даёт побайтно те же csv."""
+    users, plan, second, truth = _users(), _plan(), pd.read_csv(DATA / "second_run.csv"), pd.read_csv(DATA / "truth.csv")
+    assert list(users.columns) == ["user_id", "group", "date", "converted"]
+    assert list(plan.columns) == ["parameter", "value", "unit", "fixed_on"]
+    assert list(second.columns) == ["user_id", "group", "converted", "revenue_rub", "date"]
+    assert list(truth.columns) == ["scope", "key", "value", "kind", "unit"]
+    assert set(users["group"]) == {"A", "B"}
+    dates = pd.to_datetime(users["date"])
+    assert dates.min() == pd.Timestamp(_gen().START_DATE) and (dates.max() - dates.min()).days == 13
+    assert (second.loc[second["converted"] == 0, "revenue_rub"] == 0).all()
+    gen = _gen()
+    gen.main(tmp_path)
+    for name in CSV_NAMES:
+        assert (tmp_path / name).read_bytes() == (DATA / name).read_bytes(), name
+
+
+@pytest.mark.slow
+def test_inv_3_seed_selection_claim_slow():
+    """INV-3 (slow, один раз): при EARLY_DAYS = 1 зёрна 1…SEED − 1 не проходят C1–C6, SEED — проходит (ADR 0032 D6)."""
+    gen = _gen()
+    failed = []
+    for s in range(1, SEED_CHECKED_MAX + 1):
+        u, p, sec, t = gen.generate(seed=s)
+        try:
+            gen.check_scenario(u, p, sec, t)
+            ok = True
+        except AssertionError:
+            ok = False
+        failed.append((s, ok))
+    assert failed[-1] == (SEED_CHECKED_MAX, True), failed
+    assert all(not ok for s, ok in failed[:-1]), failed
+
+
+# ================================================================ INV-4: независимая сверка чисел
+def _sec_code_outputs(cells, sec_prefix):
+    sec = _sections(cells)
+    name = next(n for n in sec if n.startswith(sec_prefix))
+    return [cells[i] for i in sec[name] if cells[i]["cell_type"] == "code"]
+
+
+def _has(cell, token):
+    return numcheck.confirm(token, [cell], ("id", "neg"))
+
+
+def test_inv_4_posteriors_and_intervals_match_outputs_section2():
+    """INV-4: апостериоры Beta(a + x, b + n − x) на раннем и итоговом срезах (приор flat), среднее, sd, 95% интервал
+    (stats.beta.ppf) — совпадают с выводами ячеек раздела 2 по значению (2 знака после запятой по форматам ноутбука)."""
+    cells = _cells()
+    cells2 = _sec_code_outputs(cells, "2. ")
+    users = _users()
+    gen_early, gen_final = 1, 14
+    for max_day in [gen_early, gen_final]:
+        c = _counts(users, max_day)
+        for v in ["A", "B"]:
+            a, b = _post(*c[v], 1, 1)
+            d = stats.beta(a, b)
+            mean, sd = d.mean(), d.std()
+            lo, hi = d.ppf([0.025, 0.975])
+            assert a + b == 2 + c[v][1]
+            assert any(_has(cell, f"{mean:.5f}") for cell in cells2), (max_day, v, mean)
+            assert any(_has(cell, f"{sd:.5f}") for cell in cells2), (max_day, v, sd)
+            assert any(_has(cell, f"{lo:.5f}") for cell in cells2), (max_day, v, lo)
+            assert any(_has(cell, f"{hi:.5f}") for cell in cells2), (max_day, v, hi)
+
+
+def test_inv_4_p_b_gt_a_quad_and_miller_against_outputs_section3():
+    """INV-4: P(B > A) — квадратура (окно ±12 sd вокруг среднего B) и формула Миллера совпадают до 1e-6;
+    значения 0.9147 (ранний) и 0.9931 (итоговый) есть в выводах раздела 3 по значению."""
+    cells3 = _sec_code_outputs(_cells(), "3. ")
+    users = _users()
+    res = {}
+    for name, max_day in [("ранний", 1), ("итоговый", 14)]:
+        c = _counts(users, max_day)
+        pa, pb = _post(*c["A"], 1, 1), _post(*c["B"], 1, 1)
+        q, mil = _p_quad(pa, pb), _p_miller(pa, pb)
+        assert abs(q - mil) <= 1e-6, (name, q, mil)
+        res[name] = q
+        assert any(_has(cell, f"{q:.4f}") for cell in cells3), (name, q)
+    assert res["ранний"] < res["итоговый"]
+
+
+def test_inv_4_mc_within_four_mcse_against_outputs_section3():
+    """INV-4: печатаемые в разделе 3 «МК» и MCSE согласуются с точным P(B > A): |МК − точно| ≤ 4·MCSE + 1/S."""
+    cells3 = _sec_code_outputs(_cells(), "3. ")
+    text = "\n".join(_out_text(c) for c in cells3)
+    users = _users()
+    for name, max_day in [("ранний", 1), ("итоговый", 14)]:
+        c = _counts(users, max_day)
+        pa, pb = _post(*c["A"], 1, 1), _post(*c["B"], 1, 1)
+        exact = _p_quad(pa, pb)
+        m = re.search(rf"{name}: P\(B > A\) точно = ([\d.]+).*?МК = ([\d.]+) \(MCSE ([\d.e-]+)", text, re.S)
+        assert m, name
+        mc, mcse = float(m.group(2)), float(m.group(3))
+        assert abs(mc - exact) <= 4 * mcse + 1 / 200_000, (name, mc, exact, mcse)
+
+
+def test_inv_4_expected_loss_exact_and_rubles_and_decision_against_outputs_section6():
+    """INV-4: L(B) точно (иная форма интеграла) совпадает с выводами раздела 6 по значению (3 знака мантиссы);
+    L₽ = L·V·N_h; решение L₽ < ε₽ на раннем срезе — «не запускаем», на итоговом — «запускаем B»."""
+    cells6 = _sec_code_outputs(_cells(), "6. ")
+    pv = _pv()
+    eps, V, N_H = float(pv["eps_rub"]), float(pv["V_rub"]), float(pv["N_h"])
+    users = _users()
+    text = "\n".join(_out_text(c) for c in cells6)
+    for name, max_day in [("ранний", 1), ("итоговый", 14)]:
+        c = _counts(users, max_day)
+        pa, pb = _post(*c["A"], 1, 1), _post(*c["B"], 1, 1)
+        L = _loss_quad(pa, pb)
+        assert L >= 0
+        assert any(_has(cell, f"{L:.3e}") for cell in cells6), (name, L)
+        rub = L * V * N_H
+        assert any(_has(cell, f"{rub:.0f}") for cell in cells6), (name, rub)
+        line = next(ln for ln in text.splitlines() if ln.startswith(name + ":"))
+        if L * V * N_H < eps:
+            assert "-> запускаем B" in line, line
+        else:
+            assert "-> B не запускаем" in line, line
+
+
+def test_inv_4_sensitivity_table_against_outputs_section4():
+    """INV-4: P(B > A) при трёх приорах плана (flat, weak, strong) и обоих срезах — точно и по значению совпадает
+    с выводами раздела 4; решение по L₽ одно и то же на каждом срезе (как в тексте ноутбука)."""
+    cells4 = _sec_code_outputs(_cells(), "4. ")
+    cells6 = _sec_code_outputs(_cells(), "6. ")
+    users = _users()
+    priors = {"flat": (1, 1), "weak": (4, 96), "strong": (75, 2925)}
+    pv = _pv()
+    eps, V, N_H = float(pv["eps_rub"]), float(pv["V_rub"]), float(pv["N_h"])
+    decisions = {}
+    for name, max_day in [("ранний", 1), ("итоговый", 14)]:
+        c = _counts(users, max_day)
+        dec = []
+        for prior, (a, b) in priors.items():
+            pa, pb = _post(*c["A"], a, b), _post(*c["B"], a, b)
+            p = _p_quad(pa, pb)
+            assert any(_has(cell, f"{p:.4f}") for cell in cells4), (name, prior, p)
+            L = _loss_quad(pa, pb) * V * N_H
+            dec.append(L < eps)
+        decisions[name] = dec
+    for name in decisions:
+        assert len(set(decisions[name])) == 1, (name, decisions[name])
+    assert decisions["ранний"] == [False, False, False]
+    assert decisions["итоговый"] == [True, True, True]
+    assert any(_has(cell, "76531") for cell in cells6)
+
+
+def test_inv_4_z_test_and_p_value_against_outputs_section5():
+    """INV-4: z-тест с объединённой дисперсией (p_one, p_two) и |P(B > A) − (1 − p_one)| на итоговом срезе < 0.01 (C4),
+    значения 0.0069 и 0.0138 есть в выводах (раздел 5 / «Сводка»)."""
+    users = _users()
+    c = _counts(users, 14)
+    z, p_one, p_two = _z_pooled(*c["A"], *c["B"])
+    pa, pb = _post(*c["A"], 1, 1), _post(*c["B"], 1, 1)
+    p_bga = _p_quad(pa, pb)
+    assert abs(p_bga - (1 - p_one)) < 0.01, (p_bga, p_one)
+    cells_all = _code_in(_cells(), [n for n in _sections(_cells()) if re.match(r"^[5-7]\. ", n)])
+    assert any(_has(cell, f"{p_one:.4f}") for cell in cells_all)
+    assert any(_has(cell, f"{p_two:.4f}") for cell in cells_all)
+
+
+def test_inv_4_c1_to_c3_scenario_conditions_recomputed():
+    """INV-4: условия C1–C3 пересчитаны независимо: ранний срез flat — 0.90 ≤ P < 0.99 и L₽ > ε₽; итоговый flat —
+    L₽ < ε₽ и P > 0.99; ранний: P(flat) − P(strong) ≥ 0.05; итоговый: |разность| < 0.02."""
+    users = _users()
+    pv = _pv()
+    eps, V, N_H = float(pv["eps_rub"]), float(pv["V_rub"]), float(pv["N_h"])
+    early, final = _counts(users, 1), _counts(users, 14)
+    pe = _p_quad(_post(*early["A"], 1, 1), _post(*early["B"], 1, 1))
+    pf = _p_quad(_post(*final["A"], 1, 1), _post(*final["B"], 1, 1))
+    le = _loss_quad(_post(*early["A"], 1, 1), _post(*early["B"], 1, 1)) * V * N_H
+    lf = _loss_quad(_post(*final["A"], 1, 1), _post(*final["B"], 1, 1)) * V * N_H
+    assert 0.90 <= pe < 0.99 and le > eps, (pe, le)                       # C1
+    assert lf < eps and pf > 0.99, (pf, lf)                               # C2
+    se = _p_quad(_post(*early["A"], 75, 2925), _post(*early["B"], 75, 2925))
+    sf = _p_quad(_post(*final["A"], 75, 2925), _post(*final["B"], 75, 2925))
+    assert pe - se >= 0.05 and abs(pf - sf) < 0.02, (pe - se, pf - sf)     # C3
+
+
+def test_inv_4_c4_c5_c6_recomputed():
+    """INV-4: C4 (|P − (1 − p_one)| < 0.01, итоговый flat); C5 (интервал Уэлча для B − A по сумме оплаты не содержит 0);
+    C6 (апостериорные средние в пределах 4 sd от θ_A, θ_B на итоговом срезе)."""
+    users = _users()
+    final = _counts(users, 14)
+    _, p_one, _ = _z_pooled(*final["A"], *final["B"])
+    pf = _p_quad(_post(*final["A"], 1, 1), _post(*final["B"], 1, 1))
+    assert abs(pf - (1 - p_one)) < 0.01                                   # C4
+    sr = pd.read_csv(DATA / "second_run.csv")
+    paid = sr[sr["converted"] == 1]
+    d, lo, hi = _welch(paid.loc[paid.group == "A", "revenue_rub"].to_numpy(float),
+                       paid.loc[paid.group == "B", "revenue_rub"].to_numpy(float))
+    assert not (lo <= 0 <= hi), (lo, hi)                                   # C5
+    tv = pd.read_csv(DATA / "truth.csv").set_index("key")["value"].drop("start_date").astype(float)
+    for v in ["A", "B"]:
+        a, b = _post(*final[v], 1, 1)
+        mean, sd = a / (a + b), math.sqrt(a * b / ((a + b) ** 2 * (a + b + 1)))
+        assert abs(mean - tv[f"theta_{v}"]) <= 4 * sd, (v, mean, sd)      # C6
+
+
+def test_inv_4_welch_interval_against_outputs_and_truth_direction():
+    """INV-4: интервал Уэлча для B − A (доп. задание) совпадает с выводом ноутбука по значению (0.1 ₽),
+    разность исключает 0, V2_A ≠ V2_B по ключу."""
+    cells = _cells()
+    cells_extra = _code_in(cells, [n for n in _sections(cells) if n.startswith("Дополнительные")])
+    sr = pd.read_csv(DATA / "second_run.csv")
+    paid = sr[sr["converted"] == 1]
+    d, lo, hi = _welch(paid.loc[paid.group == "A", "revenue_rub"].to_numpy(float),
+                       paid.loc[paid.group == "B", "revenue_rub"].to_numpy(float))
+    assert any(_has(cell, f"{d:.1f}") for cell in cells_extra), d
+    assert any(_has(cell, f"{lo:.1f}") for cell in cells_extra), lo
+    assert any(_has(cell, f"{hi:.1f}") for cell in cells_extra), hi
+    assert not (lo <= 0 <= hi)
+
+
+# ================================================================ INV-5: исполняемость (slow, один раз)
+def _copy_p6(dst):
+    shutil.copytree(P6, dst, ignore=shutil.ignore_patterns("__pycache__"))
+    return dst / "practice.ipynb"
+
+
+RUNNER = r"""
+import json, sys, time
+from datetime import datetime
+from pathlib import Path
+import nbformat
+from nbclient import NotebookClient
+
+folder, out, mode = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]
+nb = nbformat.read(str(folder / "practice.ipynb"), as_version=4)
+if mode == "stub":
+    nb.cells = [c for c in nb.cells if "solution" not in c.get("metadata", {}).get("tags", [])]
+t0 = time.time()
+client = NotebookClient(nb, timeout=60, kernel_name="python3", allow_errors=True,
+                        resources={"metadata": {"path": str(folder)}})
+client.execute()
+total = time.time() - t0
+rows = []
+for c in nb.cells:
+    if c.cell_type != "code":
+        continue
+    ex = c.get("metadata", {}).get("execution", {}) or {}
+    t_in, t_rep = ex.get("iopub.execute_input"), ex.get("shell.execute_reply")
+    dur = None
+    if t_in and t_rep:
+        dur = (datetime.fromisoformat(t_rep.replace("Z", "+00:00")) - datetime.fromisoformat(t_in.replace("Z", "+00:00"))).total_seconds()
+    outs = []
+    for o in c.get("outputs", []):
+        if o.get("output_type") == "stream":
+            outs.append({"t": "stream", "text": "".join(o["text"]) if isinstance(o["text"], list) else o["text"]})
+        elif o.get("output_type") in ("execute_result", "display_data"):
+            tp = o.get("data", {}).get("text/plain", "")
+            outs.append({"t": "text", "text": "".join(tp) if isinstance(tp, list) else tp})
+        elif o.get("output_type") == "error":
+            outs.append({"t": "error", "ename": o.get("ename"), "evalue": o.get("evalue")})
+    rows.append({"src": "".join(c.source) if isinstance(c.source, list) else c.source, "dur": dur, "outs": outs})
+out.write_text(json.dumps({"total": total, "cells": rows}, ensure_ascii=False), encoding="utf-8")
+"""
+
+
+def _run_nb(tmp_path, mode):
+    folder = tmp_path / f"p6_{mode}"
+    _copy_p6(folder)
+    out = tmp_path / f"runs_{mode}.json"
+    proc = subprocess.run([sys.executable, "-I", "-c", RUNNER, str(folder), str(out), mode],
+                          capture_output=True, text=True, encoding="utf-8", stdin=subprocess.DEVNULL, timeout=400)
     assert proc.returncode == 0, proc.stderr[-3000:]
     return json.loads(out.read_text(encoding="utf-8"))
 
 
+@pytest.fixture(scope="module")
+def nb_full(tmp_path_factory):
+    return _run_nb(tmp_path_factory.mktemp("p6full"), "full")
+
+
+@pytest.fixture(scope="module")
+def nb_stub(tmp_path_factory):
+    return _run_nb(tmp_path_factory.mktemp("p6stub"), "stub")
+
+
 @pytest.mark.slow
-def test_inv_4_notebook_executes_without_errors(nb_runs):
-    """INV-4: ноутбук исполняется без ошибок; ни одна ячейка > 60 с; весь ноутбук < 180 с; в assert-ячейках нет ошибок."""
-    rows = nb_runs["full"]
-    errs = [(r["id"], r["errors"]) for r in rows if r["errors"]]
+def test_inv_5_notebook_runs_without_errors_within_limits(nb_full):
+    """INV-5: «Run all» в копии: нет ошибок; ни одна ячейка > 60 с; весь ноутбук < 180 с; сводка совпадает."""
+    errs = [r["outs"] for r in nb_full["cells"] if any(o["t"] == "error" for o in r["outs"])]
     assert not errs, errs
-    durs = [(r["id"], r["dur"]) for r in rows if r["dur"] is not None]
-    assert durs, "нет времени исполнения в метаданных ячеек"
-    long = [d for d in durs if d[1] > 60]
-    assert not long, f"ячейки дольше 60 с: {long}"
-    total = sum(d for _, d in durs)
-    assert total < 180, f"весь ноутбук {total:.1f} с"
-    for r in rows:
-        if "AssertionError" in json.dumps(r["errors"], ensure_ascii=False):
-            pytest.fail(f"AssertionError в ячейке {r['id']}")
+    durs = [r["dur"] for r in nb_full["cells"] if r["dur"] is not None]
+    assert durs, "нет времени исполнения ячеек"
+    assert max(durs) < 60, max(durs)
+    assert nb_full["total"] < 180, nb_full["total"]
+
+
+def _stored_text(c):
+    """Текст сохранённых выводов ячейки: stream и text/plain (без картинок)."""
+    parts = []
+    for o in c.get("outputs", []):
+        if o.get("output_type") == "stream":
+            t = o.get("text", "")
+            parts.append("".join(t) if isinstance(t, list) else t)
+        elif o.get("output_type") in ("execute_result", "display_data"):
+            tp = (o.get("data") or {}).get("text/plain", "")
+            parts.append("".join(tp) if isinstance(tp, list) else tp)
+    return "".join(parts)
 
 
 @pytest.mark.slow
-def test_inv_4_assignment_checks_fail_on_stubs(nb_runs):
-    """Задания падают на заглушках: в копии без решений каждая ячейка «Проверка» (cell-007/012/017/022/031/036)
-    завершается ошибкой, а не проходит. Пять «Проверок» падают с NotImplementedError на своей заглушке.
-    «Проверка» блока 5 (cell-036) падает раньше: она берёт m_bar из ячейки блока 2 (cell-017), которая
-    в копии без решений упала на заглушке, поэтому ошибка — NameError из-за зависимости, а не сам assert."""
-    rows = {r["id"]: r for r in nb_runs["stub"]}
-    for cid in ["cell-007", "cell-012", "cell-017", "cell-022", "cell-031"]:
-        assert cid in rows, cid
-        names = [e["ename"] for e in rows[cid]["errors"]]
-        assert names == ["NotImplementedError"], (cid, rows[cid]["errors"])
-    names = [e["ename"] for e in rows["cell-036"]["errors"]]
-    assert names == ["NameError"] and "m_bar" in rows["cell-036"]["errors"][0]["evalue"], rows["cell-036"]["errors"]
+def test_inv_5_rerun_outputs_equal_committed_outputs(nb_full):
+    """INV-5: текст выводов (stream/text/plain) перезапуска совпадает с выводами в файле по всем code-ячейкам;
+    вывод «# Сводка для решения» совпадает с закоммиченным."""
+    committed = [c for c in _cells() if c["cell_type"] == "code"]
+    assert len(committed) == len(nb_full["cells"])
+    mism = []
+    for k, (c, r) in enumerate(zip(committed, nb_full["cells"])):
+        got = "".join(o["text"] for o in r["outs"] if o["t"] in ("stream", "text"))
+        if got != _stored_text(c):
+            mism.append((k, got[:60], _stored_text(c)[:60]))
+    assert not mism, f"ячейки с отличающимся выводом: {mism}"
+    summary = [r for r in nb_full["cells"] if "# Сводка для решения" in r["src"]]
+    assert len(summary) == 1
+    want_sum = _stored_text(next(c for c in committed if "# Сводка для решения" in _src(c)))
+    got_sum = "".join(o["text"] for o in summary[0]["outs"] if o["t"] == "stream")
+    assert got_sum == want_sum, (got_sum[:80], want_sum[:80])
 
 
-# ================================================================ INV-5: числа markdown против выводов
-def _clean_md(src):
-    s = re.sub(r"\$\$.*?\$\$", " ", src, flags=re.S)
-    s = re.sub(r"\$[^$\n]*\$", " ", s)
-    s = re.sub(r"\]\(https?://[^)]*\)", "]", s)
-    s = re.sub(r"<[^>]+>", " ", s)
-    return s
+@pytest.mark.slow
+def test_inv_5_assignment_checks_fail_on_stubs(nb_stub):
+    """INV-5: без решений (заглушки) каждая «# Проверка» падает: первая ошибка — NotImplementedError (7 из 7)."""
+    checks = [r for r in nb_stub["cells"] if r["src"].startswith("# Проверка")]
+    assert len(checks) == CHECK_CELLS_EXPECTED, len(checks)
+    for r in checks:
+        errs = [o for o in r["outs"] if o["t"] == "error"]
+        assert errs and errs[0]["ename"] == "NotImplementedError", (r["src"][:40], errs)
 
 
-DEC_RE = re.compile(r"(?<![\w.])\d+\.\d+(?![\w]|\.\d)")
-INT_RE = re.compile(r"(?<![\w.,])\d+(?![\w.,])")
+# ================================================================ INV-6: изоляция коммитов
+ALLOWED_PREFIXES = ("1. Дизайн и анализ экспериментов/П5. Байесовские AB тесты/",)
+ALLOWED_FILES = {
+    "1. Дизайн и анализ экспериментов/README.md", "PLAN.md", "tests/hours_canon.py", "docs/NUMBERING.md",
+    "docs/decisions/0004-learning-order.md", "docs/decisions/0032-b13-p6-bayes-seminar.md", "tests/README.md",
+    "docs/PROGRESS.md", "specs/B13-P6.md", "tests/test_B13_P6.py", "reports/tester-B13-P6.md",
+    "reports/coder-B13-P6.md",
+    # тесты часов/структуры (решение формана 2, п. 2: ожидаемо meta_structure, B01, B02, B03, B08, B29, B30; B13_P5)
+    "tests/test_meta_structure.py", "tests/test_B01.py", "tests/test_B02.py", "tests/test_B03.py",
+    "tests/test_B08.py", "tests/test_B29.py", "tests/test_B30.py", "tests/test_B13_P5.py",
+}
+MAX_TEST_FILES = 8
 
 
-def _checked_md_cells(cells):
-    """Markdown блоков 1–6 и эталона: от заголовка блока 1 (cells[9]) до «Итогов» (cells[44])."""
-    return [(i, c) for i, c in enumerate(cells) if c["cell_type"] == "markdown" and 9 <= i <= 44]
+def test_inv_6_changed_files_only_in_whitelist():
+    """INV-6: git diff --name-only <родитель 4eb333f>..<коммит отчёта> — только файлы из белого списка спеки и решения формана 2."""
+    base = _base()
+    changed = [ln for ln in _git("-c", "core.quotePath=off", "diff", "--name-only", f"{base}..{COMMIT_REPORT}").splitlines() if ln.strip()]
+    assert changed, "diff пуст — проверьте базу и коммиты"
+    outside = [f for f in changed if f not in ALLOWED_FILES and not f.startswith(ALLOWED_PREFIXES)]
+    assert not outside, outside
+    # tests/hours_canon.py — канон часов, не тестовый файл; счётчик — по тестам часов/структуры
+    tests_changed = [f for f in changed if f.startswith("tests/test_") and f != "tests/test_B13_P6.py"]
+    assert len(tests_changed) <= MAX_TEST_FILES, tests_changed
 
 
-def _block_of(cells, i):
-    """Номер блока (1–6) по последнему заголовку «## N.» не позже ячейки i."""
-    n = 0
-    for j in range(i + 1):
-        m = re.match(r"## (\d)\.", _src(cells[j]).lstrip()) if cells[j]["cell_type"] == "markdown" else None
-        if m:
-            n = int(m.group(1))
-    return n
+def test_inv_6_lecture_13_and_other_lectures_untouched():
+    """INV-6: лекция 13 и другие занятия (папки Курса I вне П5) не менялись коммитами семинара."""
+    base = _base()
+    changed = _git("-c", "core.quotePath=off", "diff", "--name-only", f"{base}..{COMMIT_REPORT}").splitlines()
+    course = [f for f in changed if f.startswith("1. Дизайн и анализ экспериментов/")]
+    assert all(f.startswith("1. Дизайн и анализ экспериментов/П5. Байесовские AB тесты/")
+               or f == "1. Дизайн и анализ экспериментов/README.md" for f in course), course
 
 
-def _sources(cells, i):
-    """Ячейки-источники для markdown i: все code-ячейки до i и code-ячейки того же блока после i
-    (вывод, который текст описывает прямо перед ним, например квантили в блоке 3)."""
-    blk = _block_of(cells, i)
-    after = [x for j, x in enumerate(cells) if j > i and x["cell_type"] == "code" and _block_of(cells, j) == blk]
-    return [x for x in cells[:i] if x["cell_type"] == "code"] + after
+# ================================================================ ADR, учёт, документы
+def test_adr_0032_exists_with_decisions_d1_d8():
+    """ADR 0032: принято; решения D1–D8; ссылка на ADR 0031 (общее решение по генераторам семинаров)."""
+    text = ADR32.read_text(encoding="utf-8")
+    assert "**Статус:** принято" in text
+    for k in range(1, 9):
+        assert re.search(rf"^- \*\*D{k}\.", text, re.M), f"нет D{k}"
+    assert "0031-p5-p6-seminar-generators" in text
+    assert ADR31.is_file()
 
 
-def test_inv_5_decimal_numbers_confirmed_by_named_cells():
-    """INV-5: каждое десятичное число в markdown блоков 1–6 и эталона находится по значению в выводах
-    ячеек-источников (tests/numcheck.py; источники — _sources: code-ячейки до и внутри того же блока);
-    исключения — параметры постановки (0.05, 0.8, 0.6)."""
-    cells = _cells()
-    bad, total = [], 0
-    for i, c in _checked_md_cells(cells):
-        srcs = _sources(cells, i)
-        for m in DEC_RE.finditer(_clean_md(_src(c))):
-            tok = m.group(0)
-            if tok in EXEMPT_DEC:
-                continue
-            total += 1
-            if not numcheck.confirm(tok, srcs, DERIVS):
-                bad.append((i, tok))
-    assert total > 0
-    assert not bad, f"непроверенные десятичные числа (ячейка, число): {bad}"
+def test_adr_0004_revision_b13_p6_and_m6_order():
+    """ADR 0004: ревизия «B13-P6» есть; M6 = 13 → П5 → 14 → 15 (таблица); исключение именованное (только П5)."""
+    text = ADR4.read_text(encoding="utf-8")
+    assert "### Ревизия «B13-P6»" in text
+    assert re.search(r"\| M6 \|[^\n]*\| 13 → П5 → 14 → 15 \|", text), "строка M6 не совпадает"
+    rev = text.split("### Ревизия «B13-P6»", 1)[1]
+    assert "П5" in rev and "только" in rev
 
 
-def test_inv_5_integers_at_least_10_confirmed_by_named_cells():
-    """INV-5 (дополнение, не из буквы спеки): целые ≥ 10 в тех же ячейках (не параметры, не минуты блоков,
-    не номера вопросов и заданий) тоже находятся в выводах. Результаты — в отчёте."""
-    cells = _cells()
-    bad, total = [], 0
-    for i, c in _checked_md_cells(cells):
-        srcs = _sources(cells, i)
-        txt = DEC_RE.sub(" ", _clean_md(_src(c)))
-        txt = re.sub(r"\(\d+ мин\)", " ", txt)
-        txt = re.sub(r"\*\*\d\.", " ", txt)
-        txt = re.sub(r"Задание \d", " ", txt)
-        txt = re.sub(r"\(\d{4}\)", " ", txt)  # годы в ссылках на литературу
-        for m in INT_RE.finditer(txt):
-            tok = m.group(0)
-            if int(tok) < 10 or tok in EXEMPT_INT:
-                continue
-            total += 1
-            if not numcheck.confirm(tok, srcs, DERIVS):
-                bad.append((i, tok))
-    assert not bad, f"целые без подтверждения (ячейка, число): {bad}"
+def test_hours_canon_accounting_via_hours_canon():
+    """Учёт через tests/hours_canon.py: 24 занятия · 46.5 ч; семинары 7 · 15 ч; П5 — 1 пара; планируемых нет."""
+    assert hours_canon.PAIRS["П5"] == 1
+    assert hours_canon.PLANNED_PAIRS == {}
+    assert "П5" in hours_canon.SEMINARS and len(hours_canon.SEMINARS) == 7
+    assert len(hours_canon.PAIRS) == 24
+    total = sum(hours_canon.HOURS.values())
+    seminars = sum(hours_canon.HOURS[s] for s in hours_canon.SEMINARS)
+    assert math.isclose(total, 46.5) and math.isclose(seminars, 15.0), (total, seminars)
+    assert "24 занятия · 46.5 ч" in hours_canon.OBJEM_LINE
 
 
-def test_inv_5_no_old_regex_in_markdown_and_no_p6():
-    """INV-5: в markdown П6 (README и ноутбук) нет совпадений с OLD из test_B01; нет «П5», пока папки П5 нет."""
-    md = README.read_text(encoding="utf-8") + "\n" + "\n".join(_src(c) for c in _cells() if c["cell_type"] == "markdown")
-    assert not re.search(r"(?<![\d.])" + OLD + r"(?!\d)", md), re.search(r"(?<![\d.])" + OLD + r"(?!\d)", md)
-    p6 = list((ROOT / "1. Дизайн и анализ экспериментов").glob("П5*"))
-    if not p6:
-        folder_text = (README.read_text(encoding="utf-8") + NB.read_text(encoding="utf-8")
-                       + GEN.read_text(encoding="utf-8"))
-        assert "П5" not in folder_text, "упоминание П5 в П6 до появления папки П5"
-
-
-# ================================================================ INV-6: переходный учёт (R1)
-# B13-P6: переходное состояние B13-P5 (PLANNED_PAIRS == {П5}, RESERVED_SEMINARS == {П5}) законно ушло вперёд, когда
-# создан П5. По прецеденту Q31/V2 оно проверяется на ревизии последнего коммита «B13-P5:», меняющего файл
-# (env B13P5_REV переопределяет), а инварианты самого П6 — и на ревизии, и на HEAD. Ожидание не ослаблено.
-def _b13p5_rev(path):
-    env = os.environ.get("B13P5_REV")
-    if env:
-        return env
-    out = subprocess.run(["git", "log", "-n", "1", "--format=%H", "--grep=^B13-P5:", "--", path],
-                         cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
-    assert out, f"нет коммита «B13-P5:», меняющего {path}"
-    return out
-
-
-def _git_show(rev, path):
-    return subprocess.run(["git", "show", f"{rev}:{path}"], cwd=ROOT, capture_output=True, text=True,
-                          check=True).stdout
-
-
-def test_inv_6_hours_canon_transitional_state():
-    """INV-6: на ревизии B13-P5 hours_canon.PAIRS['П6'] == 1; 'П6' не в PLANNED_PAIRS; 'П6' в SEMINARS;
-    PLANNED_PAIRS == {'П5'}. На HEAD П6 по-прежнему 1 пара, не планируемый и в SEMINARS (B13-P6: П5 создан)."""
-    ns = {}
-    exec(_git_show(_b13p5_rev("tests/hours_canon.py"), "tests/hours_canon.py"), ns)
-    for canon in (ns, vars(hours_canon)):
-        assert canon["PAIRS"]["П6"] == 1
-        assert "П6" not in canon["PLANNED_PAIRS"]
-        assert "П6" in canon["SEMINARS"]
-    assert set(ns["PLANNED_PAIRS"]) == {"П5"}, ns["PLANNED_PAIRS"]
-
-
-def test_inv_6_course_readme_row_m5_and_objem():
-    """INV-6 (README-PR): таблицы README курса заменены на «Лекции»/«Практики» со стр. 2 презентации; строка
-    практики 5 — «| 5 | [Кластерные A/B тесты на практике](<П6. …/>) | … |», новый маршрут ADR 0051 содержит
-    «10 → 11 → 12 → П6 → 13», строка «Объём» равна канону. Уровни/опоры/часы живут в Mermaid-карте и PLAN.md."""
-    lines = COURSE_README.read_text(encoding="utf-8").splitlines()
-    rows = [l.strip() for l in lines if l.startswith("| 5 |")]
+def test_course_readme_and_plan_rows_for_p6():
+    """README-PR: строка практики 6 в README курса — «| 6 | [Байесовские A/B тесты](<П5. …/>) | … |»
+    (таблицы «Лекции»/«Практики» со стр. 2 презентации, без уровня/опор/часов); PLAN.md — канон (I.П5, опора 13,
+    1.5 ч, ✅). Порядок темы «Байес и бандиты» — 13 → П5 → 14 → 15."""
+    course = COURSE_README.read_text(encoding="utf-8")
+    rows = [l.strip() for l in course.splitlines() if l.startswith("| 6 |")]
     assert len(rows) == 1, rows
     cells = [c.strip() for c in rows[0].strip("|").split("|")]
     assert len(cells) == 4, cells
-    assert cells[1] == "[Кластерные A/B тесты на практике](<П6. Кластерные AB тесты на практике/>)", cells[1]
-    rec = [l for l in lines if l.startswith("Рекомендуемый порядок:")]
-    assert len(rec) == 1 and "10 → 11 → 12 → П6 → 13" in rec[0], rec
-    objem = [ln for ln in lines if ln.startswith("**Объём:**")]
-    assert objem == [hours_canon.OBJEM_LINE], objem
+    assert cells[1] == "[Байесовские A/B тесты](<П5. Байесовские AB тесты/>)", cells[1]
+    rec = [l for l in course.splitlines() if l.startswith("Рекомендуемый порядок:")]
+    assert len(rec) == 1 and "13 → П5 → 14 → 15" in rec[0], rec
+    plan = PLAN.read_text(encoding="utf-8")
+    assert "13 → П5 → 14 → 15" in plan
+    assert "| I.П5 |" in plan
 
 
-def test_inv_6_plan_row_hours_dependency_status():
-    """INV-6: в PLAN.md одна строка «| I.П6 |»: время 1.5, «Опирается на» I.12 (решение формана 1), статус ✅."""
-    rows = [ln for ln in PLAN.read_text(encoding="utf-8").splitlines() if ln.startswith("| I.П6 |")]
-    assert len(rows) == 1, rows
-    cols = [c.strip() for c in rows[0].strip().strip("|").split("|")]
-    assert cols[3] == "1.5", cols
-    assert cols[4] == "I.12", cols
-    assert cols[-1] == "✅", cols
-    assert "10 → 11 → 12 → П6" in PLAN.read_text(encoding="utf-8").splitlines()
+def test_test_readme_has_b13_p6_history_row():
+    """tests/README.md: строка «История правок» про B13-P6 есть."""
+    assert "B13-P6" in TESTS_README.read_text(encoding="utf-8")
 
 
-def _reserved(text):
-    tree = ast.parse(text)
-    return [n.value for n in tree.body
-            if isinstance(n, ast.Assign) and any(getattr(t, "id", None) == "RESERVED_SEMINARS" for t in n.targets)]
+def test_detectors_in_test_b03_inv2_exception_named_and_red_on_mutants():
+    """test_B03 INV-2: исключение для П5 именованное (INSIDE_MODULE_EXCEPTIONS = {П5: (M6, 13)}); детекторы
+    p6_not_after_13 и other_inside_module — красные на мутантах (функция берётся из коммита 4eb333f)."""
+    src = _git("show", f"{COMMIT_P6}:tests/test_B03.py")
+    mod = ast.parse(src)
+    ns = {}
+    for node in mod.body:
+        if isinstance(node, ast.Assign) and any(getattr(t, "id", "") == "INSIDE_MODULE_EXCEPTIONS" for t in node.targets):
+            exec(compile(ast.Module([node], []), "b03", "exec"), ns)
+        if isinstance(node, ast.FunctionDef) and node.name == "inv2_problems":
+            exec(compile(ast.Module([node], []), "b03", "exec"), ns)
+    assert ns["INSIDE_MODULE_EXCEPTIONS"] == {"П5": ("M6", "13")}
+    inv2 = ns["inv2_problems"]
+    ORDER = [("M4", "x", ["09", "10", "П4"]), ("M5", "y", ["11", "12", "П3"]),
+             ("M6", "z", ["13", "14", "15"]), ("M7", "w", ["16", "17", "П7"])]
+    # p6_not_after_13: П5 в M6 не сразу после 13
+    o1 = [(m, n, ([x for x in ns_] if m != "M6" else ["13", "14", "П5", "15"])) for m, n, ns_ in ORDER]
+    assert any("не подряд в конце модуля" in p for p in inv2(o1, {})), o1
+    # other_inside_module: другой семинар внутри модуля сразу после лекции
+    o2 = [(m, n, (["09", "П4", "10"] if m == "M4" else ns_)) for m, n, ns_ in ORDER]
+    assert any("не подряд в конце модуля" in p for p in inv2(o2, {})), o2
+    # исключение действует: П5 сразу после 13 — нарушения нет
+    o3 = [(m, n, (["13", "П5", "14", "15"] if m == "M6" else ns_)) for m, n, ns_ in ORDER]
+    assert not any("П5" in p for p in inv2(o3, {})), inv2(o3, {})
 
 
-def test_inv_6_reserved_seminars_is_p6():
-    """INV-6: на ревизии B13-P5 RESERVED_SEMINARS в test_meta_structure.py == {'П5'} (смена ожидаемого состояния, R1);
-    на HEAD П6 не зарезервирован (B13-P6: П5 создан, резерв пуст)."""
-    rel = "tests/test_meta_structure.py"
-    vals = [ast.literal_eval(v) for v in _reserved(_git_show(_b13p5_rev(rel), rel))]
-    assert vals == [{"П5"}], vals
-    head = _reserved(META.read_text(encoding="utf-8"))
-    assert len(head) == 1, head
-    head_val = set() if ast.unparse(head[0]) == "set()" else ast.literal_eval(head[0])
-    assert "П6" not in head_val, head_val
+def test_detectors_on_base_without_exception_flag_p6_placement():
+    """Детекторы на BASE (родитель 4eb333f): правило BASE без исключения П5 помечает П5 сразу после 13 как нарушение —
+    т.е. исключение действительно нужно и именованно; текущий порядок README курса на BASE без П5 — без нарушений."""
+    base = _base()
+    src = _git("show", f"{base}:tests/test_B03.py")
+    mod = ast.parse(src)
+    ns = {}
+    for node in mod.body:
+        if isinstance(node, ast.Assign) and any(getattr(t, "id", "") == "INSIDE_MODULE_EXCEPTIONS" for t in node.targets):
+            exec(compile(ast.Module([node], []), "b03base", "exec"), ns)
+        if isinstance(node, ast.FunctionDef) and node.name == "inv2_problems":
+            exec(compile(ast.Module([node], []), "b03base", "exec"), ns)
+    if "inv2_problems" not in ns:
+        pytest.skip("на BASE нет inv2_problems")
+    orderP6 = [("M6", "m", ["13", "П5", "14", "15"]), ("M7", "p", ["16", "17", "П7"])]
+    probs = ns["inv2_problems"](orderP6, {})
+    assert any("П5" in p for p in probs), probs
 
 
-# ================================================================ ADR 0031 и ADR 0004 (бриф формана; не INV спеки)
-def test_adr_0031_exists_with_decisions_d1_d5():
-    """ADR 0031: файл есть, статус «принято», решения D1–D5, опора 12 по мандату, переходный учёт (D4)."""
-    text = ADR31.read_text(encoding="utf-8")
-    assert "**Статус:** принято" in text
-    for d in ["D1.", "D2.", "D3.", "D4.", "D5."]:
-        assert f"**{d}" in text, d
-    assert "опора 12" in text or "Опора 12" in text
-    assert "hours_canon" in text
-
-
-def test_adr_0004_revision_and_m5_order():
-    """ADR 0004: таблица M5 = «11 → 12 → П3 → П6»; раздел «Ревизия «B13-P5»» с новым правилом порядка;
-    в «Планируемых местах» нет П6. Смена ожидаемого состояния — B13h: «П5 — в M6 есть в списке» проверяется на
-    ревизии B13-P5 (прецедент Q31/V2), на HEAD — «нет П5 в списке»."""
-    lines = ADR4.read_text(encoding="utf-8").splitlines()
-    assert "| M5 | Сложные единицы рандомизации | 11 → 12 → П3 → П6 |" in lines
-    assert any(ln.startswith("### Ревизия «B13-P5»") for ln in lines)
-
-    def planned_of(text):
-        ls = text.splitlines()
-        start = ls.index("### Планируемые места будущих семинаров")
-        end = next(i for i in range(start + 1, len(ls)) if ls[i].startswith("#"))
-        return [ln for ln in ls[start:end] if ln.startswith("- ")]
-
-    rev_planned = planned_of(_git_show(_b13p5_rev("docs/decisions/0004-learning-order.md"),
-                                       "docs/decisions/0004-learning-order.md"))
-    assert any(ln.startswith("- П5 — в M6") for ln in rev_planned), rev_planned
-    assert not any(ln.startswith("- П6") for ln in rev_planned), rev_planned
-    planned = planned_of(ADR4.read_text(encoding="utf-8"))
-    assert not any(ln.startswith("- П6") for ln in planned), planned
-    assert not any(ln.startswith("- П5") for ln in planned), planned
-
-
-# ================================================================ Круг 2 (ревьюер B13-P5, D1–D2; коммит 0bf2947)
-# D1: предел MDE при удлинении и «MDE сейчас» для одного метода (OLS по заказам) — одна формула семейства DE_unequal
-#     (поправка 1 + CV²). Подмена предела на предел для равных размеров (1.62) — красный.
-# D2: план «До данных» и эталон относятся к основному методу — t-тесту по средним дарксторов; числа 56 и 1.67 — по значению.
-D1_OLS_OUT = re.compile(r"OLS по заказам: MDE при 20 дарксторах на группу ([\d.]+) мин; "
-                        r"предел при удлинении \(тот же CV\) ([\d.]+) мин")
-D1_AGG_OUT = re.compile(r"t-тест по средним дарксторов \(основной\): дарксторов на группу для MDE 1 мин (\d+); "
-                        r"MDE при 20 на группу ([\d.]+) мин; предел при удлинении ([\d.]+) мин")
-D1_OLS_TXT = re.compile(r"среднего по заказам упирается в предел ([\d.]+) мин")
-D1_AGG_TXT = re.compile(r"теста по средним — в ([\d.]+) мин")
-D2_NEED_TXT = re.compile(r"нужно около (\d+) дарксторов на группу")
-D2_MDE_TXT = re.compile(r"только ускорение от ([\d.]+) мин")
-
-
-def _cell_text(cells, cid):
-    for c in cells:
-        if c.get("id") == cid:
-            return _src(c)
-    raise AssertionError(f"нет ячейки {cid}")
-
-
-def _stream_of(cells, cid):
-    for c in cells:
-        if c.get("id") == cid:
-            return "".join("".join(o["text"]) if isinstance(o["text"], list) else o["text"]
-                           for o in c.get("outputs", []) if o.get("output_type") == "stream")
-    raise AssertionError(f"нет ячейки {cid}")
-
-
-def _rec_mde():
-    """Пересчёт из data/orders.csv и truth.csv: σ (ddof=1, как в ячейке), CV (ddof=0), ρ = 0.05, z для α = 0.05, мощность 0.8."""
-    O = pd.read_csv(DATA / "orders.csv")
-    sizes = O.groupby("store_id").size().astype(float)
-    m = sizes.mean()
-    cv = sizes.std(ddof=0) / m
-    sigma = O["delivery_min"].std()
-    rho = ICC
-    z = stats.norm.ppf(1 - ALPHA / 2) + stats.norm.ppf(0.8)
-    de_un = 1 + ((1 + cv ** 2) * m - 1) * rho
-    var_store = sigma ** 2 * (rho + (1 - rho) * (1 / sizes).mean())  # дисперсия среднего даркстора
-    return {
-        "ols_now": z * math.sqrt(2 * sigma ** 2 * de_un / (20 * m)),        # OLS по заказам, 20 на группу
-        "ols_lim": z * math.sqrt(2 * sigma ** 2 * rho * (1 + cv ** 2) / 20),  # тот же метод, предел при удлинении
-        "eq_lim": z * math.sqrt(2 * sigma ** 2 * rho / 20),                  # предел для РАВНЫХ размеров (неверен для OLS)
-        "agg_now": z * math.sqrt(2 * var_store / 20),                        # t по средним дарксторов, 20 на группу
-        "agg_lim": z * math.sqrt(2 * sigma ** 2 * rho / 20),                 # предел t по средним при удлинении
-        "need_agg": math.ceil(z ** 2 * 2 * var_store / 1.0 ** 2),            # дарксторов на группу для MDE 1 мин
-    }
-
-
-def _d1_problems(cells):
-    """Список расхождений D1 между выводом cell-036, текстом cell-037 и пересчётом. Пусто — всё сходится."""
-    probs = []
-    out = _stream_of(cells, "cell-036")
-    txt = _cell_text(cells, "cell-037")
-    rec = _rec_mde()
-    m_o, m_a = D1_OLS_OUT.search(out), D1_AGG_OUT.search(out)
-    if not m_o or not m_a:
-        return ["в выводе cell-036 нет строк OLS (MDE сейчас + предел с (1+CV²)) или агрегата"]
-    tol = 0.005 + 1e-9
-    if abs(float(m_o.group(1)) - rec["ols_now"]) > tol:
-        probs.append(f"OLS MDE сейчас: вывод {m_o.group(1)}, пересчёт {rec['ols_now']:.4f}")
-    if abs(float(m_o.group(2)) - rec["ols_lim"]) > tol:
-        probs.append(f"OLS предел при удлинении: вывод {m_o.group(2)}, пересчёт (1+CV²) {rec['ols_lim']:.4f}")
-    if abs(float(m_o.group(2)) - rec["eq_lim"]) <= tol:
-        probs.append("OLS предел совпал с пределом для равных размеров (без (1+CV²))")
-    if abs(float(m_a.group(2)) - rec["agg_now"]) > tol:
-        probs.append(f"агрегат MDE сейчас: вывод {m_a.group(2)}, пересчёт {rec['agg_now']:.4f}")
-    if abs(float(m_a.group(3)) - rec["agg_lim"]) > tol:
-        probs.append(f"агрегат предел: вывод {m_a.group(3)}, пересчёт {rec['agg_lim']:.4f}")
-    t_o, t_a = D1_OLS_TXT.search(txt), D1_AGG_TXT.search(txt)
-    if not t_o or abs(float(t_o.group(1)) - rec["ols_lim"]) > tol:
-        probs.append(f"текст cell-037, предел OLS: {t_o.group(1) if t_o else None}, должен быть {rec['ols_lim']:.2f} (1+CV²)")
-    if not t_a or abs(float(t_a.group(1)) - rec["agg_lim"]) > tol:
-        probs.append(f"текст cell-037, предел агрегата: {t_a.group(1) if t_a else None}, должен быть {rec['agg_lim']:.2f}")
-    return probs
-
-
-def _d2_problems(cells):
-    """Список расхождений D2: «План до данных» (cell-001) и эталон (cell-043) — про t-тест по средним дарксторов."""
-    probs = []
-    plan = next((p for p in _cell_text(cells, "cell-001").split("\n\n") if p.startswith("**План до данных.**")), "")
-    if "t-тест по средним дарксторов" not in plan:
-        probs.append("«План до данных» не называет t-тест по средним дарксторов основным методом")
-    out = _stream_of(cells, "cell-036")
-    m_a = D1_AGG_OUT.search(out)
-    rec = _rec_mde()
-    tol = 0.005 + 1e-9
-    if not m_a:
-        probs.append("в выводе cell-036 нет строки t-теста по средним")
-    else:
-        if int(m_a.group(1)) != rec["need_agg"]:
-            probs.append(f"дарксторов на группу для t по средним: вывод {m_a.group(1)}, пересчёт {rec['need_agg']}")
-        if abs(float(m_a.group(2)) - rec["agg_now"]) > tol:
-            probs.append(f"MDE t по средним при 20 на группу: вывод {m_a.group(2)}, пересчёт {rec['agg_now']:.4f}")
-    eth = _cell_text(cells, "cell-043")
-    mn, mm = D2_NEED_TXT.search(eth), D2_MDE_TXT.search(eth)
-    if not mn or not mm:
-        probs.append("в эталоне нет фраз «только ускорение от X мин» и «нужно около N дарксторов на группу»")
-    else:
-        if int(mn.group(1)) != rec["need_agg"]:
-            probs.append(f"эталон: около {mn.group(1)} дарксторов, пересчёт {rec['need_agg']}")
-        if abs(float(mm.group(1)) - rec["agg_now"]) > tol:
-            probs.append(f"эталон: MDE {mm.group(1)}, пересчёт {rec['agg_now']:.4f}")
-    return probs
-
-
-def _mutated(cells, cid, old, new):
-    """Копия ячеек с заменой old -> new в ячейке cid (для детекторов)."""
-    import copy
-    cs = copy.deepcopy(cells)
-    for c in cs:
-        if c.get("id") == cid:
-            s = _src(c)
-            assert old in s, (cid, old)
-            c["source"] = s.replace(old, new, 1)
-    return cs
-
-
-def test_inv_5_d1_mde_limit_and_now_same_formula_family():
-    """D1 (ревьюер): OLS по заказам — «MDE сейчас» 1.93 и предел при удлинении 1.90 одной формулой (с (1+CV²));
-    агрегат — 1.67 и 1.62; текст cell-037 называет те же пределы. Пересчёт из orders.csv и truth.csv."""
-    cells = _cells()
-    assert _d1_problems(cells) == []
-
-
-def test_inv_5_d1_detector_equal_size_limit_is_red():
-    """Детектор D1: подмена предела OLS на предел для равных размеров (1.62) в тексте cell-037 — красный."""
-    cells = _cells()
-    rec = _rec_mde()
-    mut = _mutated(cells, "cell-037", "упирается в предел %.2f мин" % rec["ols_lim"],
-                   "упирается в предел %.2f мин" % rec["eq_lim"])
-    assert _d1_problems(mut), "детектор D1 не покраснел на подмене 1.90 → предел для равных размеров"
-
-
-def test_inv_5_d2_plan_is_agg_method_values_by_value():
-    """D2 (ревьюер): «План до данных» относится к t-тесту по средним дарксторов; 56 дарксторов на группу и MDE 1.67 —
-    по значению из вывода cell-036 (пересчёт из данных); эталон «нужно около 56 ... от 1.67 мин» сходится."""
-    assert _d2_problems(_cells()) == []
-
-
-def test_inv_5_d2_detector_mutants_are_red():
-    """Детекторы D2: план, назвавший OLS основным методом, и эталон с 75 вместо 56 — красные."""
-    cells = _cells()
-    m1 = _mutated(cells, "cell-001", "t-тест по средним дарксторов: он оценивает",
-                  "OLS по заказам: он оценивает")
-    assert _d2_problems(m1), "детектор D2 не покраснел на плане с OLS основным методом"
-    m2 = _mutated(cells, "cell-043", "нужно около 56 дарксторов", "нужно около 75 дарксторов")
-    assert _d2_problems(m2), "детектор D2 не покраснел на эталоне с 75 вместо 56"
+# ================================================================ INV-5 (быстрая часть): ссылки на паспорт в README курса
+def test_inv_5_course_readme_row_p6_and_hours_pair():
+    """README-PR: в README курса строка практики 6 — ссылка на папку П5 и тексты презентации, без статуса,
+    часов и опор (они — в PLAN.md: I.П5, 1.5 ч, опора I.13, ✅; статус ✅ — и в шапке ноутбука)."""
+    course = COURSE_README.read_text(encoding="utf-8")
+    row = next(ln for ln in course.splitlines() if ln.startswith("| 6 |"))
+    cells = [c.strip() for c in row.strip("|").split("|")]
+    assert len(cells) == 4 and cells[1] == "[Байесовские A/B тесты](<П5. Байесовские AB тесты/>)", row
+    assert not any(s in row for s in ("✅", "🛠", "🚧")), row
+    readme_text = README.read_text(encoding="utf-8")
+    assert "**Статус:**" not in readme_text and "✅" not in readme_text, "статус вернулся в README П5 (ENV-60)"
+    assert "✅ готово" in _src(_cells()[0]), "копия статуса — шапка ноутбука (сверена с PLAN.md в INV-1)"
+    plan = PLAN.read_text(encoding="utf-8")
+    plan_row = next(ln for ln in plan.splitlines() if ln.startswith("| I.П5 |"))
+    cols = [c.strip() for c in plan_row.strip("|").split("|")]
+    assert cols[3] == "1.5" and cols[4] == "I.13" and cols[-1] == "✅", cols

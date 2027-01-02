@@ -429,7 +429,7 @@ cell_id = "cell-085"
 kind = "task"
 title = "9. Решение и регламент"
 status = "carry"
-step = "K3"
+step = "K2"
 note = "Задание 14: письменное решение продакту → K3 «Решение и регламент»"
 
 [[element]]

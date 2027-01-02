@@ -101,7 +101,7 @@ def test_i5_checks_mode_default_is_old_behaviour():
     # PF-2: /4 — П1 и П2 (p2 переведён на /4); П3–П7 — схемы /2 без нового поля
     for path in sorted((KIT / "skeletons").glob("*/skeleton.toml")):
         doc = tomllib.loads(path.read_text(encoding="utf-8"))
-        if path.parent.name in ("p1-clt-delta", "p2-checkout", "p3-offline", "p4-sequential"):
+        if path.parent.name in ("p1-clt-delta", "p2-checkout", "p3-offline", "p4-sequential", "p5-bayes"):
             assert doc["schema"] == S.SCHEMA_V4 and doc["checks_mode"] == "build", path
         else:
             assert doc["schema"] != S.SCHEMA_V4 and "checks_mode" not in doc, path

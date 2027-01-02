@@ -62,7 +62,7 @@ def test_skeleton_valid_strict():
 
 
 def test_skeleton_layout_v4():
-"""P4 — /4: schema/4, checks_mode=build, extra_rubrics, пять шагов L1→D1→A1→K1→K2 и их типы;
+    """P4 — /4: schema/4, checks_mode=build, extra_rubrics, пять шагов L1→D1→A1→K1→K2 и их типы;
     у каждого шага рубрика 4×4, эталон с NUMBERS, проверки = machine_checks; tools — 10 имён каркаса."""
     doc = tomllib.loads((SKEL / "skeleton.toml").read_text(encoding="utf-8"))
     assert doc["schema"] == "practice-skeleton/4" and doc["id"] == "p4-sequential" and doc["hours"] == 3.0

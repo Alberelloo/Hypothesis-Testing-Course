@@ -104,7 +104,7 @@ def test_env166_practice_export_has_no_figures_and_guard(exported):
         nb = json.loads((exported["out"] / rel).read_text(encoding="utf-8"))
         code_cells = [c for c in nb["cells"] if c["cell_type"] == "code"]
         assert code_cells
-        if item["id"] in ("П1", "П2", "П3", "П4"):
+        if item["id"] in ("П1", "П2", "П3", "П4", "П5"):
             # /4 (P1-07, ADR 0062; PF-2: П1 и П2): механизм фигур есть — PNG display_data в выводах
             assert "image/png" in _image_mimes(nb)
             assert any(X._plot_imports(_source(c)) for c in code_cells)
@@ -194,7 +194,7 @@ sys.exit(X.cli_export(sys.argv[3:]))
 def test_env166_guard_stops_export(kind, expected, exported, tmp_path):
     """Подсаженный в `/2`-сборку (П6, p5-cluster) вывод/импорт → export rc 1: путь практики (каталожный, ENV-56b), ячейка,
     ENV-55; репозиторий читки не записан. Для `/4` (П1, П2) графика разрешена (P1-07-4c; PF-2), страж не срабатывает."""
-    # PLAN-REG: p5-cluster-ecom — это новая П6 (Байесовские — П5, p6-bayes-ecom); путь 23 = 17 + 6
+# PLAN-REG: p5-cluster-ecom — это новая П6 (Байесовские — П5, p5-bayes-ecom); путь 23 = 17 + 6
     p6 = next(i for i in exported["doc"]["items"] if i["id"] == "П6")
     assert p6["path"].startswith("practices/23. "), p6["path"]
     out = tmp_path / "reader"

@@ -68,6 +68,9 @@
 
 ## Блок 3 · Написать П5 и П6
 
+> **PF-5-4:** действующая нумерация PLAN-REG — П5 Байесовские, П6 Кластерные; имена файлов дизайна
+> (`p6-bayes-expected-loss.md`, `p5-clusters.md`) исторические и не переименовываются.
+
 Дизайны уже есть: `docs/seminar-designs/p5-clusters.md`, `docs/seminar-designs/p6-bayes-expected-loss.md`,
 `docs/seminar-designs/index.md`.
 

@@ -143,7 +143,7 @@ def test_p1_01_v3_org_texts_numbers_only_closed_set():
             for tok, value, _line in S.number_tokens(assess.read_text(encoding="utf-8")):
                 assert value in allowed or tok in org, (path, "assessment", tok)
     assert found_v3 == 0, "/3 заморожен без носителя: реальных /3-каркасов нет"
-    assert found_v4 == 4, "PF-4: /4 — П1, П2, П3 и П4"
+    assert found_v4 == 5, "PF-5: /4 — П1–П5"
 
 
 def test_env127_tokenizer_is_env08():
