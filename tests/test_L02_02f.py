@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""L02-02e — [40] 3 bullet, split MDE [43]/[45], [46] PNG-only, удаление калькулятора (specs/L02-02e.md v1.3)."""
+"""L02-02f — удаление b14-блока; реестры 119/changed 50 (specs/L02-02f.md v1.7)."""
 from __future__ import annotations
 import copy, hashlib, json, re, subprocess, sys, tomllib, importlib.util
 from pathlib import Path
@@ -49,6 +49,13 @@ def check_01():
  t35=_src(cells[35]); assert 'return float(mde)' in t35 and t35.count('return float(mde)')==1 and "print(f'При n=" not in t35
  assert '0.16679780437430508' not in t46 and 'MDE ≈ 0.167' not in '\n'.join(_src(c) for c in cells)
  assert not any(_cid(c) in DEL for c in cells)
+ alltxt=json.dumps(nb,ensure_ascii=False)
+ for bad in ('### Функция: сравнение двух групп по своему логу','class EffectResult','def compare_groups','def plot_effects','ab_log','ab_results','ab_table','B14 сверка с лекцией: OK','B14 сверка','217.08','92.70','72.17','362.00','68.74','357.11','0.0045'):
+  assert bad not in alltxt,bad
+ code_txt='\n'.join(_src(c) for c in cells if c.get('cell_type')=='code')
+ for name in ('EffectResult','compare_groups','plot_effects','ab_log','ab_results','ab_table','lecture_bootstrap'):
+  assert name not in code_txt,name
+ assert 'HistoricalSimulationScenario' in code_txt and 'plot_pvalue_cdf' in code_txt
 
 def check_02():
  nb=_nb(); base=_base(); cur={_cid(c):c for c in nb['cells']}; old={_cid(c):c for c in base['cells']}
@@ -62,6 +69,8 @@ def check_02():
  assert len([c for c in nb['cells'] if c.get('cell_type')=='code'])==18
  assert [i for i,c in enumerate(nb['cells']) if c.get('cell_type')=='code' and 'interact(' in _src(c)]==[42]
  assert [_cid(nb['cells'][i]) for i in (42,43,44,45,46,47,48,49)]==['c34','mde-effect-takeaway','uTzY45NLdXCm','25FE4zGfdhzl','2GdBVwDU2DAP','PPGmHecq2ujp','H3bKpU2gdh2H','ZM2mdk8vdkwn']
+ assert [_cid(nb['cells'][i]) for i in (91,92,93,94)]==['UgEBVPWRdk0F','4qCsn_nmdoaq','ccHNAKI-eeR2','ez5ppyVNwQRD']
+ assert all(_src(nb['cells'][i]) for i in (91,92,93,94)) and nb['cells'][93].get('outputs') and nb['cells'][94].get('metadata')=={'id':'ez5ppyVNwQRD'}
  for i,ident in ((32,'l02-delta-method'),(34,'pfZpt4kjjeJj'),(36,'rfatG62ejbxw'),(51,'OzbHpIzQUOvs'),(58,'A-r6XjYfUTiB'),(68,'JzbqcXGjUnYb'),(75,'ctYfLI8rUO9H'),(86,'qyv9t7hDUztC')):
   assert _cid(nb['cells'][i])==ident and (nb['cells'][i].get('metadata') or {})=={'id':ident,'toc':False},i
  assert (nb['cells'][43].get('metadata') or {})=={'id':'mde-effect-takeaway'}
@@ -138,7 +147,7 @@ def check_04(built_site):
  assert not any('Конец первой пары' in x for x in got['tocLinks'])
  assert [(x['id'],x['sw'],x['cw']) for x in got['overflow']]==[('cell-32',955,874),('cell-47',994,906)],got['overflow']
  assert got['widget42']>=1 and got['img46']>=1 and 'Чем больше эффект' in got['t43'] and 'MDE (Minimum Detectable Effect)' in got['t45'] and 'Для дизайна теста MDE' in got['t47']
- for badw in ('Калькулятор для конверсии','115 520','57 760','sample_size_calculator','conversion_sample_size','0.16679780437430508','MDE ≈ 0.167','Конец первой пары'): assert badw not in got['text'],badw
+ for badw in ('Калькулятор для конверсии','115 520','57 760','sample_size_calculator','conversion_sample_size','0.16679780437430508','MDE ≈ 0.167','Конец первой пары','Функция: сравнение двух групп по своему логу','compare_groups','EffectResult','plot_effects','ab_log','ab_results','ab_table','B14 сверка','217.08','92.70','72.17','362.00','68.74','357.11','0.0045'): assert badw not in got['text'],badw
  for w in ('Ошибка I рода','Ошибка II рода','Мощность теста','Критическое значение — квантиль'): assert w in got['cell40'],w
  assert got['box40li']==3 and got['box40p']==0
  assert bad==[]
@@ -146,12 +155,12 @@ def check_04(built_site):
 def check_05():
  out=subprocess.check_output(['git','diff','--name-only',BASE_E,'--','env','practice-kit','figures','assets','README.md','docs','practice-kit/kit/refs.toml','STYLE-01.md'],cwd=ROOT).decode().splitlines(); assert out==[],out
  names=subprocess.check_output(['git','diff','--name-only',BASE_E],cwd=ROOT).decode().splitlines()
- allowed={REL,'IMPROVEMENT-BACKLOG.md','tests/l0201_registry.json','tests/p106_registry.json','tests/test_L02_02a.py','tests/test_L02_02b.py','tests/test_L02_02c.py','tests/test_L02_02d.py','tests/test_L02_02e.py','reports/coder-L02-02e.md','reports/tester-L02-02e.md','tests/test_P1_06.py','tests/test_P1_05_lecture.py','tests/test_P1_07_lecture.py','tests/test_AI_core_untouched.py'}|{f'tests/test_L02_01{s}.py' for s in 'abcdefgh'}|{f'tests/test_L02_02{s}.py' for s in 'abcdef'}
+ allowed={REL,'IMPROVEMENT-BACKLOG.md','tests/l0201_registry.json','tests/p106_registry.json','tests/test_L02_02a.py','tests/test_L02_02b.py','tests/test_L02_02c.py','tests/test_L02_02d.py','tests/test_L02_02e.py','reports/coder-L02-02e.md','reports/tester-L02-02e.md','reports/coder-L02-02f.md','reports/tester-L02-02f.md','tests/test_P1_06.py','tests/test_P1_05_lecture.py','tests/test_P1_07_lecture.py','tests/test_AI_core_untouched.py'}|{f'tests/test_L02_01{s}.py' for s in 'abcdefgh'}|{f'tests/test_L02_02{s}.py' for s in 'abcdef'}
  assert [f for f in names if f not in allowed and not f.startswith('specs/L02-02')]==[],names
- assert (ROOT/'reports/coder-L02-02e.md').exists()
+ assert (ROOT/'reports/coder-L02-02f.md').exists()
 
-def test_l02_02e_01_targets(): check_01()
-def test_l02_02e_02_structure(): check_02()
-def test_l02_02e_03_registries(): check_03()
-def test_l02_02e_04_headless(built_site): check_04(built_site)
-def test_l02_02e_05_boundaries(): check_05()
+def test_l02_02f_01_targets(): check_01()
+def test_l02_02f_02_structure(): check_02()
+def test_l02_02f_03_registries(): check_03()
+def test_l02_02f_04_headless(built_site): check_04(built_site)
+def test_l02_02f_05_boundaries(): check_05()
