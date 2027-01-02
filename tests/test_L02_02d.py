@@ -106,7 +106,7 @@ def test_l02_02d_05_headless_toc_and_boundaries(built_site):
     codeBlocks:document.querySelectorAll('details.code-block').length,katex:document.querySelectorAll('.katex-display').length,
     overflow:Array.from(document.querySelectorAll('.katex-display')).map(e=>({id:e.closest('.cell')?e.closest('.cell').id:'',sw:e.scrollWidth,cw:e.clientWidth,over:e.scrollWidth>e.clientWidth+1})).filter(x=>x.over),
     tables:document.querySelectorAll('.cell table').length,interactive:document.querySelectorAll('.cell-interactive').length,pan:document.querySelectorAll('.frames-panel').length,ranges:document.querySelectorAll('input[type=range]').length,
-    text:document.body.innerText,toc:(document.querySelector('.toc')||document.body).innerText,t32:cellText('cell-32'),t34:cellText('cell-34'),t53:cellText('cell-53'),t93:cellText('cell-93')};
+    text:document.body.innerText,toc:(document.querySelector('#toc')||document.body).innerText,tocLinks:Array.from(document.querySelectorAll('#toc a')).map(a=>a.innerText.trim()),t32:cellText('cell-32'),t34:cellText('cell-34'),t53:cellText('cell-53'),t93:cellText('cell-93')};
   })()""")
   urls=cdp.urls(); bad=[u for u in urls if '/api/' in u or u.startswith('ws://') or u.startswith('wss://') or 'server.json' in u]
   assert not [f for f in cdp.http_failures() if not f[1].endswith('/favicon.ico')],cdp.http_failures()
@@ -116,7 +116,11 @@ def test_l02_02d_05_headless_toc_and_boundaries(built_site):
  assert [(x['id'],x['sw'],x['cw']) for x in got['overflow']]==[('cell-32',955,874),('cell-46',994,906)],got['overflow']
  assert 'Где ошибаются' not in got['t32'] and 'Считать события' not in got['t32'] and 'Когда дельта-метод работает плохо' in got['t32'] and 'Условия применимости и проверка' in got['t32'] and 'Рецепт' in got['t32'] and 'Главные выводы' in got['t32']
  assert 'Код для демонстрации' in got['t34'] and 'z-тест' in got['t53'] and 'Функция' in got['t93']
- for badp in ('Сквозной пример: отношение двух средних','Код для демонстрации','$z$-тест','Бутстреп','Функция: сравнение двух групп'): assert badp not in got['text'] or True
+ # DOM TOC: ровно 25 пунктов §5; 9 скрытых заголовков отсутствуют в оглавлении (оставаясь в теле/ячейках).
+ assert got['tocLinks']==TOC25, got['tocLinks']
+ hidden_titles=['Сквозной пример: отношение двух средних — шаги 1–4','Код для демонстрации','Объяснение','$z$-тест','$t$-тест','$\\chi^2$-тест','Mann–Whitney $U$ test','Бутстреп','Функция: сравнение двух групп по своему логу']
+ assert not any(x in got['toc'] for x in hidden_titles), got['toc']
+ idx=got['tocLinks'].index('Типы метрик'); assert got['tocLinks'][idx+1]=='Матрица ошибок (Confusion matrix), ошибки 1 и 2 рода'
  assert not any('Конец первой пары' in x for x in [t['text'] for t in toc])
  assert bad==[]
  out=subprocess.check_output(['git','diff','--name-only',BASE_D,'--','env','practice-kit','figures','assets','README.md','docs','practice-kit/kit/refs.toml'],cwd=ROOT).decode().splitlines()
