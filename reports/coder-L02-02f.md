@@ -10,3 +10,7 @@
 - `env/*`, assets, practice-kit, README, STYLE-01 не менялись.
 
 **Фактические результаты:** см. финальный прогон в ответе; build rc0 `env: lessons 24, slides 501`; env-check 24/24.
+
+## Адаптация ENV06 по v1.8
+
+Разрешена точечная правка `tests/test_ENV06.py::test_ENV16_groups_consistent`: агрегаты `total_groups 54→53`, `total_cells 120→117` (+ исторический комментарий про удалённый b14-блок и группы чтения); остальные проверки/негативы не менялись, baseline ENV22 не чинился. Фактически: `pytest test_ENV06.py test_ENV40.py -q` → **23 passed, 1 failed** (`ENV06::test_ENV22_solution_head`, baseline; 45.53 с). L02 71 passed (40.06 с), P1_04/05/07_lecture 11 passed (0.49 с, L02+P1=82), P1_06 12/4 baseline (8.00 с), AI-core 16/1 baseline (4.51 с), Q17 target 1 passed (5.27 с).
