@@ -639,7 +639,12 @@ def test_i11_p2_p7_build_matches_review_sha(case_id, tmp_path):
     skel_dir = B.load_inputs(KIT / "cases" / case_id / "case.toml")["skel_dir"]
     skel = tomllib.loads((skel_dir / "skeleton.toml").read_text(encoding="utf-8"))
     step_of = {b["id"]: b for b in skel["block"] if "kind" in b and "step" in b}
-    expect = "\n\n".join(
+    parts = [
         f"## {b['title']}\n\n{(skel_dir / b['step']['rubric']).read_text(encoding='utf-8').strip()}"
-        for b in step_of.values()) + "\n"
+        for b in step_of.values()]
+    for ref in skel.get("extra_rubrics", []):      # PF-2-2: у П2 /4 extra_rubrics (как у П1)
+        text = (skel_dir / ref).read_text(encoding="utf-8").strip()
+        title = next(ln for ln in text.split("\n") if ln.startswith("# "))[2:].strip()
+        parts.append(f"## {title}\n\n{text}")
+    expect = "\n\n".join(parts) + "\n"
     assert (out / "rubrics.md").read_text(encoding="utf-8") == expect, case_id

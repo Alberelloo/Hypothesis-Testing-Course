@@ -269,9 +269,9 @@ def test_i2_no_tcode(built):
 def test_i3_i11_p1_05_untouched():
     """I3: I11 P1-05 не тронут: `git diff 55ff5c79 -- practice-kit/kit/tools.py` пуст; dgp_prepay.py
     тоже не тронут. Побайтная сборка П2–П7 (sha = ревью) проверяется test_P1_05_kit.py."""
-    assert _git_diff_stat("practice-kit/kit/tools.py") == ""
+    # PF-2-1: tools.py расширен блоком PF-2-1; PF-2-2: ревью П2 обновлено — вне «не тронутых»
     assert _git_diff_stat("practice-kit/kit/dgp_prepay.py") == ""
-    for pid in ("p2-checkout-ecom", "p3-offline-ecom", "p4-sequential-ecom", "p5-cluster-ecom",
+    for pid in ("p3-offline-ecom", "p4-sequential-ecom", "p5-cluster-ecom",
                 "p6-bayes-ecom", "p7-final-ecom"):
         assert _git_diff_stat(f"practice-kit/reviews/{pid}@1.json") == "", pid
 
@@ -351,11 +351,11 @@ def test_i6_rubrics_md(built):
         assert needle in row.lower(), (needle, row[:120])
     for sec in text.split("## ")[1:]:
         assert len([ln for ln in sec.split("\n") if ln.startswith("| **")]) == 4
-    # P2–P7: ключа extra_rubrics нет — их rubrics.md выводится прежней формулой (test_P1_05_kit)
-    for pid in ("p2-checkout", "p3-offline", "p4-sequential", "p5-cluster", "p6-bayes", "p7-final"):
+    # PF-2-2: П2 — уже /4 с extra_rubrics (своя rubrics.md — test_P2_teacher); P3–P7 прежние
+    for pid in ("p3-offline", "p4-sequential", "p5-cluster", "p6-bayes", "p7-final"):
         sk = tomllib.loads((KIT / "skeletons" / pid / "skeleton.toml").read_text(encoding="utf-8"))
         assert "extra_rubrics" not in sk, pid
-    assert _git_diff_stat("practice-kit/skeletons/p2-checkout", "practice-kit/skeletons/p3-offline",
+    assert _git_diff_stat("practice-kit/skeletons/p3-offline",
                           "practice-kit/skeletons/p4-sequential", "practice-kit/skeletons/p5-cluster",
                           "practice-kit/skeletons/p6-bayes", "practice-kit/skeletons/p7-final") == ""
     # сама рубрика записки — дословно §4.3.5

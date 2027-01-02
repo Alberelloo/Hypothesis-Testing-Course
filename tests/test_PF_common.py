@@ -96,6 +96,16 @@ PF: dict[str, Expect] = {
         figure_count=3, html_tables=17, baseline="tests/p1_02_baseline.py",
         extra_stop_phrases=("Отчёт для бизнес-заказчика", "Записка для бизнес-заказчика",
                             "записке следующего шага", "уходит в записку", "эффект на день словами")),
+    "p2-checkout-ecom": Expect(
+        case="p2-checkout-ecom",
+        steps=("D1", "L1", "A1", "K1", "K2"),
+        step_types=("design", "data-prep", "validate", "estimate", "present"),
+        tools=("sample_size", "_diff_props", "z_test_props", "ni_test", "z_test_means",
+               "apply_decision_rule", "format_number"),
+        extra_rubrics=("rubrics/decide.md",), numbers_count=83,
+        student_sha="0b44d58695bbf6d8ed44c91644f2221f73e663c2820d429b1815643ea0d074c8",
+        truth_sha="2b16333f9c401d65e025f19cfeef54a0a4beca33cb1fe9d1c8133fa7c63138f5",
+        figure_count=1, html_tables=15, baseline="tests/p2_02_baseline.py"),   # 15 <table в nbconvert-HTML; display_data html-таблиц 9
 }
 CASES = sorted(PF)
 
@@ -191,7 +201,8 @@ def test_i4_structure(pf):
     skel, skel_dir = _skel(exp), _inp(exp)["skel_dir"]
     assert skel["schema"] == S.SCHEMA_V4
     assert tuple(skel["tools"]) == exp.tools
-    assert list(exp.tools) == _effective_tool_order(exp.tools)
+    assert (list(exp.tools) == _effective_tool_order(exp.tools)
+            or list(exp.tools) == [n for n in S.tool_names() if n in exp.tools])   # PF-2-1: оба порядка файла
     assert tuple(skel.get("extra_rubrics", ())) == exp.extra_rubrics
     blocks = skel["block"]
     assert [b.get("kind") or b.get("role") for b in blocks] == [

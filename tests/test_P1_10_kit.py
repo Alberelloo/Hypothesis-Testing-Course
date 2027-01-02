@@ -37,7 +37,10 @@ def _tools_src():
 
 def _block_src():
     src = _tools_src()
-    return src[src.index(B.TOOLS_P1_05_MARKER):]
+    src = src[src.index(B.TOOLS_P1_05_MARKER):]
+    if B.TOOLS_PF21_MARKER in src:      # PF-2-1: блок П2 ниже — не преамбула П1
+        src = src[:src.index(B.TOOLS_PF21_MARKER)]
+    return src
 
 
 @pytest.fixture(scope="module")
@@ -281,14 +284,19 @@ def test_rubrics_md_extra(built):
     assert len(heads) == 5
     tail = text.split("## Рубрика записки для бизнес-заказчика", 1)[1]
     assert tail.count("| **") == 4
-    # П2–П7: без extra_rubrics вывод байт-в-байт прежний
+    # PF-2-2: П2 — уже /4 с extra_rubrics; rubrics.md = рубрики шагов + рубрики без шага (как у П1)
     out2 = built["out"].parent / "p2"
     B.build("p2-checkout-ecom", out=out2, reviewer="tests/test_P1_10_kit.py")
     got = (out2 / "rubrics.md").read_text(encoding="utf-8")
     p2_dir = KIT / "skeletons" / "p2-checkout"
     skel = tomllib.loads((p2_dir / "skeleton.toml").read_text(encoding="utf-8"))
     step_of = {b["id"]: b for b in skel["block"] if "kind" in b and "step" in b}
-    expect = "\n\n".join(
+    parts = [
         f"## {b['title']}\n\n{(p2_dir / b['step']['rubric']).read_text(encoding='utf-8').strip()}"
-        for b in step_of.values()) + "\n"
+        for b in step_of.values()]
+    for ref in skel.get("extra_rubrics", []):
+        text = (p2_dir / ref).read_text(encoding="utf-8").strip()
+        title = next(ln for ln in text.split("\n") if ln.startswith("# "))[2:].strip()
+        parts.append(f"## {title}\n\n{text}")
+    expect = "\n\n".join(parts) + "\n"
     assert got == expect
