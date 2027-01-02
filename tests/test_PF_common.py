@@ -82,6 +82,7 @@ class Expect:
     html_tables: int                        # <table в nbconvert-HTML
     baseline: str | None = None             # модуль tests/ с CANONICAL_* константами (П1) или None
     extra_stop_phrases: tuple[str, ...] = ()
+    stream_outputs: int = 0                 # stream-выводов (print эталонов) в тетради; П5 — 13
 
 
 PF: dict[str, Expect] = {
@@ -128,6 +129,21 @@ PF: dict[str, Expect] = {
         student_sha="575f971ed477c39fe1cb90b4798f9cf9640e6650b70b423b401967d56362c473",
         truth_sha="7064dacf2b132caff9bad740eab9c4bc6afae853662edfa7fd57f310fde1f634",
         figure_count=1, html_tables=25, baseline="tests/p4_02_baseline.py"),   # 25 <table в HTML; display_data таблиц 19
+    "p5-bayes-ecom": Expect(
+        case="p5-bayes-ecom",
+        steps=("D1", "A1", "K1", "K2"),
+        step_types=("design", "validate", "estimate", "present"),
+        tools=("sample_size", "_diff_props", "z_test_props", "ni_test", "z_test_means",
+               "apply_decision_rule", "format_number", "beta_mean", "beta_sd", "beta_log_pdf",
+               "beta_pdf", "_beta_cf", "beta_ix", "beta_cdf", "beta_sf", "beta_quantile",
+               "beta_interval", "p_gt_sum", "expected_loss_sum", "simpson", "posterior_grid",
+               "p_gt_quad", "expected_loss_quad", "mc_samples", "mcse_proportion", "mcse_mean",
+               "loss_below_threshold", "decide_by_plan"),
+        extra_rubrics=("rubrics/decide.md",), numbers_count=153,
+        student_sha="f95fc36338f4969866f3dae1a4f28ba5bc82483bdc1479357f0b7a3d83039ae4",
+        truth_sha="df1f4cc1436ffa5aeedfd15fce83715503d89c947aa1a70e5e6d0a5699c9bdcf",
+        figure_count=1, html_tables=18, baseline="tests/p5_01_baseline.py",   # 18 <table в HTML; display_data таблиц 13
+        stream_outputs=13),
 }
 CASES = sorted(PF)
 
@@ -329,8 +345,8 @@ def test_i11_nbconvert(pf, rendered):
             bad.append(("строк тела", len(body_rows)))
     pres = re.findall(r"<pre[^>]*>.*?</pre>", html, flags=re.S)
     out_pre = [p for p in pres if "<span" not in p]
-    if out_pre:
-        bad.append("выходных <pre>: %d" % len(out_pre))
+    if len(out_pre) != exp.stream_outputs:
+        bad.append("выходных <pre>: %d (ожидалось %d)" % (len(out_pre), exp.stream_outputs))
     plain = [html_lib.unescape(re.sub(r"<[^>]+>", "", p)) for p in pres]
     if sum(1 for p in plain if "REGISTRY = {}" in p) != 1:
         bad.append("копий кода преамбулы (REGISTRY = {}) в <pre>")

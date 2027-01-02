@@ -39,7 +39,7 @@ PROBE_DIR = WORK / "prepay-probe"
 PROBE_PATH = PROBE_DIR / "case.toml"
 REVIEWS = KIT / "reviews"
 P27 = ["p2-checkout-ecom", "p3-offline-ecom", "p4-sequential-ecom",
-       "p5-cluster-ecom", "p6-bayes-ecom", "p7-final-ecom"]
+       "p5-cluster-ecom", "p5-bayes-ecom", "p7-final-ecom"]   # PF-5-2: бывший p6-bayes-ecom → p5-bayes-ecom
 
 PROBE_TOML = """schema = "practice-case/2"
 id = "prepay-probe"
