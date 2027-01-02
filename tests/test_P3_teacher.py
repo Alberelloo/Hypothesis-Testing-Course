@@ -185,7 +185,9 @@ def test_i7_preamble_typed_tools(built):
             assert seg[name].startswith("from typing import Literal\n")
         else:
             assert seg[name].lstrip().startswith("def ") or seg[name].startswith("from typing import"), name
-    assert S.tool_names()[-3:] == ("power_at_volume", "psi_balance", "apply_decision_rule_payback")
+    # PF-4-1: после П3 добавлен блок П4 — имена П3 больше не хвост S.tool_names()
+    for name in ("power_at_volume", "psi_balance", "apply_decision_rule_payback"):
+        assert name in S.tool_names()
 
 
 def test_i8_teacher_variables():

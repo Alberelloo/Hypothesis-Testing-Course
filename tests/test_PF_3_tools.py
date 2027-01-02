@@ -47,8 +47,8 @@ def test_pf31_block_has_three_defs():
     names = re.findall(r"(?m)^def ([A-Za-z_]\w*)\(", block)
     assert names == list(P3_NAMES), names
     assert re.search(r"(?m)^class ", block) is None
-    # блок дописан в конец: после него только этот блок
-    assert src.endswith(block)
+    # PF-4-1: после блока PF-3-1 добавлен блок П4 — PF-3-1 больше не конец файла
+    assert 'def gst_boundaries' not in block and src.find(block) == i
 
 
 def test_pf3_block_appended_only():
@@ -82,10 +82,11 @@ def test_pf31_annotations():
 def test_pf31_tool_names():
     """(в) S.tool_names() заканчивается тремя именами П3; test_PF_00_kit.TOOL_NAMES ему равен."""
     names = S.tool_names()
-    assert names[-3:] == P3_NAMES
+    # PF-4-1: после П3 добавлен блок П4 — имена П3 больше не хвост списка
+    assert names[-8:-5] == P3_NAMES
     import test_PF_00_kit as K00
     assert K00.TOOL_NAMES == names
-    assert len(K00.TOOL_NAMES) == 14
+    assert len(K00.TOOL_NAMES) == 19
 
 
 def test_power_at_volume_formula():

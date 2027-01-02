@@ -588,3 +588,125 @@ def apply_decision_rule_payback(primary: dict[str, float | tuple[float, float]],
     primary_ok = primary["p_value"] < alpha and primary["ci"][0] > 0.0
     payback_ok = primary["ci"][0] >= breakeven
     return "rollout" if primary_ok and payback_ok and ni["proven"] else "hold"
+
+
+# ---- PF-4-1: типизированные инструменты П4 (в преамбуле только у кейсов на скелете p4-sequential).
+# P4-01 §10.1: новый блок после блока П3; существующие сегменты и их байты не меняются. Только стандартная библиотека:
+# границы — расчёт (численное интегрирование), симуляции мощности и ложных срабатываний остаются в решении шагов.
+
+
+from typing import Literal, Sequence
+
+
+def gst_boundaries(t_k: Sequence[float], alpha: float = 0.05, spending: Literal["obf", "pocock"] = "obf") -> list[float]:
+    """Границы b_k для |Z_k| группового последовательного теста (Лан–ДеМетс) на взглядах t_k, последний взгляд t_K = 1.
+
+    Функция траты — накопленная к доле информации t ошибка I рода: O'Brien–Fleming 2·[1 − Φ(z_{1−α/2}/√t)],
+    Pocock α·ln[1 + (e − 1)·t]. Граница b_k подбирается численным интегрированием (Армитедж–Макферсон–Роу):
+    плотность Z_k переносится с предыдущего взгляда условным нормальным законом Z_k | Z_{k−1} ~ N(ρ·Z_{k−1}, 1 − ρ²),
+    ρ = √(t_{k−1}/t_k), только по области продолжения |Z_{k−1}| < b_{k−1}; b_k берётся так, чтобы масса за ним
+    равнялась приросту траты. При H0 плотность симметрична, поэтому верхний хвост — половина прироста.
+    Это расчёт, а не симуляция: результат воспроизводим до шага сетки (0,005). Если прирост траты меньше массы
+    за пределами сетки, граница равна inf — остановка на этом взгляде практически невозможна.
+    """
+    t = [float(x) for x in t_k]
+    if not t or t[0] <= 0.0 or abs(t[-1] - 1.0) > 1e-9 or any(b <= a for a, b in zip(t, t[1:])):
+        raise ValueError("t_k — возрастающие доли информации: 0 < t_1 < … < t_K = 1")
+    if not 0.0 < alpha < 1.0:
+        raise ValueError("alpha — уровень значимости в (0, 1)")
+    z_two = _NORM.inv_cdf(1.0 - alpha / 2.0)
+    if spending == "obf":
+        def spend(x: float) -> float:
+            return 2.0 * (1.0 - _NORM.cdf(z_two / math.sqrt(x)))
+    elif spending == "pocock":
+        def spend(x: float) -> float:
+            return alpha * math.log(1.0 + (math.e - 1.0) * x)
+    else:
+        raise ValueError("spending — 'obf' или 'pocock'")
+    step, z_max = 0.005, 8.0
+    count = int(round(z_max / step)) + 1
+    grid = [i * step for i in range(count)]
+    weights = [step] * count
+    weights[0] = step / 2.0
+    density = [0.0] * count
+    bounds: list[float] = []
+    b_prev, t_prev, spent = z_max, 0.0, 0.0
+    for k, t_k_ in enumerate(t):
+        increment = spend(t_k_) - spent
+        if k == 0:
+            b = _NORM.inv_cdf(1.0 - increment / 2.0)
+            density = [math.exp(-0.5 * z * z) / math.sqrt(2.0 * math.pi) for z in grid]
+        else:
+            rho = math.sqrt(t_prev / t_k_)
+            sd = math.sqrt(1.0 - rho * rho)
+            src_hi = count if math.isinf(b_prev) else min(count, int(b_prev / step) + 1)   # точки сетки ниже b_prev
+            edge = step / 2.0 + max(0.0, b_prev - grid[src_hi - 1]) if src_hi < count else weights[src_hi - 1]
+            tgt_hi = min(count, int((min(b_prev, z_max) + 6.0 * sd) / step) + 2)
+            norm = 1.0 / (sd * math.sqrt(2.0 * math.pi))
+            prev, density = density, [0.0] * count          # источник и приёмник — разные массивы
+            for i in range(src_hi):
+                mass = prev[i] * (edge if i == src_hi - 1 else weights[i])
+                if mass == 0.0:
+                    continue
+                centre = rho * grid[i]
+                density[:tgt_hi] = [d + mass * norm * (math.exp(-0.5 * ((z - centre) / sd) ** 2)
+                                                        + math.exp(-0.5 * ((z + centre) / sd) ** 2))
+                                    for d, z in zip(density[:tgt_hi], grid[:tgt_hi])]
+            tail, tail_mass = [0.0] * count, 0.0
+            for j in range(count - 1, -1, -1):
+                tail_mass += density[j] * weights[j]
+                tail[j] = tail_mass
+            target = increment / 2.0
+            if target > tail[0]:
+                raise ValueError("прирост траты превышает массу выживших путей: расписание взглядов с t_1 слишком поздним?")
+            if target < tail[count - 1]:
+                b = math.inf
+            else:
+                j = next(j for j in range(count) if tail[j] <= target)   # хвост убывает: первый индекс с хвостом ≤ цели
+                frac = (tail[j - 1] - target) / (tail[j - 1] - tail[j])
+                b = grid[j - 1] + frac * step
+        bounds.append(float(b))
+        b_prev, t_prev, spent = b, t_k_, spend(t_k_)
+    return bounds
+
+
+def msprt_log_lambda(z: float, v: float, tau: float) -> float:
+    """Логарифм отношения правдоподобия смеси (mSPRT) для эффекта B − A: ln Λ = −½·ln(1 + u) + Z²·u/(2·(1 + u)).
+
+    u = V·τ², где V — информация к текущему моменту (1/SE² оценки эффекта), Z — нормированная статистика эффекта
+    (оценка/SE), τ — масштаб эффекта в смеси нормальных альтернатив. При H0 Λ — мартингал с единичным средним,
+    поэтому P(∃t: Λ_t ≥ 1/α) ≤ α (неравенство Вилля) — при любом правиле остановки.
+    """
+    u = v * tau * tau
+    return -0.5 * math.log(1.0 + u) + z * z * u / (2.0 * (1.0 + u))
+
+
+def msprt_radius(v: float, tau: float, alpha: float = 0.05) -> float:
+    """Полуширина всегда-валидного интервала (доверительной последовательности) mSPRT в единицах эффекта.
+
+    r = √(2(1 + u)/u · [ln(1/α) + ½·ln(1 + u)]) / √V при u = V·τ². Интервал «оценка ± r» накрывает истинный эффект
+    в каждый момент с вероятностью не ниже 1 − α одновременно; он совпадает с областью, где mSPRT уровня α ещё не сработал.
+    """
+    u = v * tau * tau
+    return math.sqrt(2.0 * (1.0 + u) / u * (math.log(1.0 / alpha) + 0.5 * math.log(1.0 + u))) / math.sqrt(v)
+
+
+def always_valid_p(log_lambda: Sequence[float]) -> float:
+    """Always-valid p-value: min(1, exp(−max_s≤t ln Λ_s)) по накопленному максимуму статистики смеси.
+
+    Корректен при остановке в любой день — в том числе по решению владельца, а не плана; при H0 распределён
+    суперравномерно. Вход — значения ln Λ по дням от первого до текущего включительно.
+    """
+    return min(1.0, math.exp(-max(float(x) for x in log_lambda)))
+
+
+def apply_decision_rule_sequential(primary_crossed: bool, effect_positive: bool, ni: dict[str, float | bool],
+                                   harm_detected: bool) -> Literal["rollout", "hold"]:
+    """Правило решения последовательного плана: код "rollout" или "hold".
+
+    Выкатываем, только если к дню остановки статистика основной метрики пересекла границу плана взглядов
+    (двусторонний тест), оценка эффекта положительна, по контрольной метрике неухудшение доказано — верхняя граница
+    одностороннего всегда-валидного интервала не выше границы плана (ni["proven"]), — и всегда-валидный тест на вред
+    не сработал. «Неухудшение не доказано» и «вред обнаружен» — разные причины отказа; обе дают hold.
+    """
+    return "rollout" if primary_crossed and effect_positive and ni["proven"] and not harm_detected else "hold"
