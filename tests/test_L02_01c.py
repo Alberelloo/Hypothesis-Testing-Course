@@ -16,7 +16,8 @@ from exec_helpers import ROOT
 TESTS = Path(__file__).resolve().parent
 REL = '1. Дизайн и анализ экспериментов/02. Введение в тестирование гипотез и дизайн AB/lecture.ipynb'
 NB = ROOT / REL
-MAIN_HTC = 'a67de6f4'  # main HTC до интеграции L02-01z: baseline для проверки границ
+MAIN_HTC = 'b9eccc08'  # main HTC до интеграции L02-01z: baseline для проверки границ
+TECH_CELLS = {1, 35, 66, 76, 84, 92, 112, 125}  # L02-02a: code-ячейки, source изменён (только комментарии/SEED_TASK)
 BASE_REV = '5189cfc2'
 CHANGED = [19, 21, 23, 25, 28, 30]
 PROTECTED = (17, 31, 32)
@@ -65,6 +66,7 @@ def test_l02_01c_01_structure_and_protected():
     assert {k: v for k, v in nb.items() if k != 'cells'} == {k: v for k, v in base.items() if k != 'cells'}
     changed = [i for i, (a, b) in enumerate(zip(bcells, cells)) if _src(a) != _src(b)]
     assert set(CHANGED) <= set(changed), changed
+    assert set(TECH_CELLS) <= set(changed), changed
     for i, (a, b) in enumerate(zip(bcells, cells)):
         assert _cid(a) == _cid(b), i
         assert a['cell_type'] == b['cell_type'], i
@@ -178,7 +180,7 @@ def test_l02_01c_03_registries_and_guards():
         assert rec['type'] == old['type'] == c['cell_type'], i
         assert rec['metadata_sha256'] == old['metadata_sha256'] == _sha(_canon(c.get('metadata') or {})), i
         assert rec['source_sha256'] == _sha(_src(c)), i
-        if i in CHANGED:
+        if i in (set(CHANGED) | TECH_CELLS):
             assert rec['source_sha256'] != old['source_sha256'], i
 
     sys.path.insert(0, str(TESTS))
@@ -319,7 +321,5 @@ def test_l02_01c_05_boundaries_and_reports():
                                        '1. Дизайн и анализ экспериментов'], cwd=ROOT).decode().splitlines()
     # PLAN-REG-2/3 в main также законно изменил bank-документы; лекция 02 — единственная
     # изменённая лекция, иных файлов в доменной папке нет (L02-01z, приёмка 2027-01-02).
-    assert set(touched) == {REL, '1. Дизайн и анализ экспериментов/bank/05a-p5-clusters.md',
-                            '1. Дизайн и анализ экспериментов/bank/05b-p6-bayes.md',
-                            '1. Дизайн и анализ экспериментов/bank/index.md'}, touched
+    assert set(touched) == {REL}, touched
     assert (ROOT / 'reports' / 'coder-L02-01c.md').exists()

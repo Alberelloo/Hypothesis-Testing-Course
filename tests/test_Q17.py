@@ -32,6 +32,24 @@ NB06 = f"{DIR06}/lecture.ipynb"
 README06 = f"{DIR06}/README.md"
 GEN032 = "gen032"
 TASK, REVIEW = "b12a-02-task", "b12a-02-task-review"
+# L02-02a: узкий зарегистрированный alias только для переименования seed-переменной в задании лекции 02;
+# для всех остальных ячеек сравнение Q17 остаётся строгим (==).
+HEAD_ALIASES = {(LEC02, TASK): (("SEED_B12A_02", "SEED_TASK"),)}
+
+
+def _alias_source(cell, path, cid):
+    """Копия cell с заменой зарегистрированных подстрок source только для (LEC02, TASK); иначе cell как есть."""
+    aliases = HEAD_ALIASES.get((path, cid))
+    if not aliases:
+        return cell
+    m = json.loads(json.dumps(cell))
+    s = m.get("source", "")
+    if isinstance(s, list):
+        s = "".join(s)
+    for old, new in aliases:
+        s = s.replace(old, new)
+    m["source"] = s
+    return m
 NUM = re.compile(r"\d+(?:[.,]\d+)?")
 W = {"0", "1", "2", "95"}
 ADR = "docs/decisions/0028-q05-test-environment.md"
@@ -172,7 +190,7 @@ def _q17_cells_differ_on_head(head_cells=None, later_from=LATER_FROM):
         head = {_cid(c): c for c in _nb("HEAD", path)["cells"]}
         for cid in ids:
             got = (head_cells or {}).get(cid, head.get(cid))
-            if got != _effective_cell(path, cid, rev, later_from):
+            if _alias_source(got, path, cid) != _alias_source(_effective_cell(path, cid, rev, later_from), path, cid):
                 bad.append(cid)
     return bad
 

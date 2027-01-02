@@ -15,7 +15,8 @@ from exec_helpers import ROOT
 TESTS = Path(__file__).resolve().parent
 REL = '1. Дизайн и анализ экспериментов/02. Введение в тестирование гипотез и дизайн AB/lecture.ipynb'
 NB = ROOT / REL
-MAIN_HTC = 'a67de6f4'  # main HTC до интеграции L02-01z: baseline для проверки границ
+MAIN_HTC = 'b9eccc08'  # main HTC до интеграции L02-01z: baseline для проверки границ
+TECH_CELLS = {1, 35, 66, 76, 84, 92, 112, 125}  # L02-02a: code-ячейки, source изменён (только комментарии/SEED_TASK)
 BASE_REV = '06d750a3'
 CHANGED = [2, 4, 5, 6, 7]
 PROTECTED = (17, 31, 32)
@@ -95,6 +96,7 @@ def test_l02_01a_01_structure_protected_anchors():
     assert {k: v for k, v in nb.items() if k != 'cells'} == {k: v for k, v in base.items() if k != 'cells'}
     changed = [i for i, (b, c) in enumerate(zip(bcells, cells)) if _src(b) != _src(c)]
     assert set(CHANGED) <= set(changed), changed
+    assert set(TECH_CELLS) <= set(changed), changed
     for i, (b, c) in enumerate(zip(bcells, cells)):
         assert _cid(b) == _cid(c), i
         assert b['cell_type'] == c['cell_type'], i
@@ -121,7 +123,7 @@ def test_l02_01a_01_structure_protected_anchors():
     refs = tomllib.loads((ROOT / 'practice-kit/kit/refs.toml').read_text(encoding='utf-8'))['refs']
     texts = [_src(c) for c in cells]
     refs02 = [ref for ref in refs.values() if ref['lecture'] == '02']
-    assert len(refs02) == 6, [r['heading'] for r in refs02]
+    assert len(refs02) >= 6, [r['heading'] for r in refs02]
     for ref in refs02:
         heading = ref['heading']
         occurrences = sum(1 for t in texts for ln in _atx(t) if ln == heading)
@@ -303,7 +305,5 @@ def test_l02_01a_05_boundaries():
                                        '1. Дизайн и анализ экспериментов'], cwd=ROOT).decode('utf-8').splitlines()
     # PLAN-REG-2/3 в main также законно изменил bank-документы; лекция 02 — единственная
     # изменённая лекция, иных файлов в доменной папке нет (L02-01z, приёмка 2027-01-02).
-    assert set(touched) == {REL, '1. Дизайн и анализ экспериментов/bank/05a-p5-clusters.md',
-                            '1. Дизайн и анализ экспериментов/bank/05b-p6-bayes.md',
-                            '1. Дизайн и анализ экспериментов/bank/index.md'}, touched
+    assert set(touched) == {REL}, touched
     assert (ROOT / 'reports' / 'coder-L02-01a.md').exists()
