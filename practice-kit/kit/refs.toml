@@ -1,11 +1,13 @@
-# P1-07 §4 (В-1 пересмотрен): относительные ссылки teacher-ноутбука П1 на разделы лекции.
-# {{ref.<id>}} → из teacher/practices/p1/teacher/practice.ipynb (экспорт Teacher-репо, build_versions.py):
+# P1-07 §4 / PF-00 §5.2: относительные ссылки teacher-ноутбуков практик /4 на разделы лекций.
+# {{ref.<id>}} → из teacher/practices/p<k>/teacher/practice.ipynb (экспорт Teacher-репо, build_versions.py):
 #   ../../../lectures/<папка лекции NN>/lecture.ipynb#<заголовок>
 #   (пробелы в имени папки → %20; в фрагменте пробелы → -, пунктуация без изменений — якорь JupyterLab;
 #    на GitHub ноутбук открывается, прокрутки к заголовку нет — раздел ищется Ctrl+F по тексту ссылки).
 # heading — точный текст ATX-заголовка lecture.ipynb лекции <lecture>: сборка проверяет, что он есть и
 # единствен (BuildError иначе). Поля не меняются: id → {lecture, heading}.
-# P1-09 §4.8: итоговый набор из 6 id — по одной ссылке у каждой формулы; дубли на [32] удалены.
+# П1 (P1-09 §4.8): 6 id — по одной ссылке у каждой формулы. PF-00: +25 id для П2–П7 (лекции 02–13),
+# id по смыслу шага; каждый заголовок проверен на 2190b010 (ровно одно вхождение). Неиспользуемые id
+# допустимы; практики добавляют строки по своим спекам PF-k, не меняя существующие.
 
 [refs.delta-example]
 lecture = "02"
@@ -30,3 +32,105 @@ heading = '$z$-тест'
 [refs.alt-direction]
 lecture = "02"
 heading = "Направленность альтернативной гипотезы"
+
+# ---- PF-00: П2–П7 (id по шагам практик; заголовки — ATX lecture.ipynb на 2190b010)
+
+[refs.pipeline]                 # П2: пайплайн теста — шаг design
+lecture = "02"
+heading = "Пайплайн тестирования гипотез"
+
+[refs.family-wise]              # П2/П7: множественность и FWER
+lecture = "04"
+heading = "Фундаментальная проблема множественного тестирования"
+
+[refs.corrections]              # П2/П7: поправки (Бонферрони, Холм)
+lecture = "04"
+heading = "Методы контроля ошибок"
+
+[refs.metric-choice]            # П7: выбор метрики
+lecture = "04"
+heading = "На какую метрику смотреть?"
+
+[refs.guardrail-position]       # П2/П7: guardrail-метрики — позиция курса
+lecture = "04"
+heading = "Позиция курса по guardrail-метрикам"
+
+[refs.design-speedup]           # П3: что менять в дизайне, чтобы ускорить тест
+lecture = "05"
+heading = "Что можно изменить в дизайне теста"
+
+[refs.variance-reduction]       # П3: CUPED и прочие методы снижения дисперсии
+lecture = "05"
+heading = "Методы уменьшения дисперсии"
+
+[refs.method-choice]            # П3: выбор метода
+lecture = "05"
+heading = "Какой метод выбрать"
+
+[refs.mde-duration]             # П2/П3: MDE и длительность на своих данных
+lecture = "06"
+heading = "Часть 1. MDE и длительность на своих данных (≈40 мин)"
+
+[refs.roi-design]               # П7: ROI-оптимальный дизайн
+lecture = "06"
+heading = 'Поиск оптимальных $\alpha$ и $n$'
+
+[refs.type-s-m]                 # П4: ошибки Type S и Type M
+lecture = "07"
+heading = "2. Ошибки Type S и Type M"
+
+[refs.design-analysis]          # П4: Design Analysis
+lecture = "07"
+heading = "3. Почему одного Power Analysis недостаточно. Design Analysis"
+
+[refs.practice-power]           # П4/П7: что делать на практике
+lecture = "07"
+heading = "7. Что делать на практике"
+
+[refs.graphical-formal]         # П2: графический подход — формальный аппарат
+lecture = "08"
+heading = "Формальный аппарат графического подхода"
+
+[refs.graphical-recipes]        # П2: графический подход — рекомендации
+lecture = "08"
+heading = "Сравнительный анализ и практические рекомендации"
+
+[refs.peeking]                  # П4: подглядывание
+lecture = "09"
+heading = "Проблема подглядывания"
+
+[refs.gst]                      # П4: групповой последовательный тест
+lecture = "09"
+heading = "Group Sequential Testing"
+
+[refs.msprt]                    # П4: mixture SPRT
+lecture = "09"
+heading = "Mixture Sequential Probability Ratio Test"
+
+[refs.after-stop]               # П4: отчёт после остановки
+lecture = "09"
+heading = "Запас выборки и отчёт после остановки"
+
+[refs.icc-design-effect]        # П6: ICC и эффект дизайна
+lecture = "12"
+heading = "Цена кластеризации: ICC и эффект дизайна"
+
+[refs.unit-randomization]       # П6: единица рандомизации и единица анализа
+lecture = "12"
+heading = "Единица рандомизации и единица анализа"
+
+[refs.cluster-analysis]         # П6: анализ кластерных данных
+lecture = "12"
+heading = "Как анализировать"
+
+[refs.cluster-checklist]        # П6/П7: чек-лист запуска
+lecture = "12"
+heading = "Чек-лист запуска"
+
+[refs.bayes-ab]                 # П5: байесовский A/B-тест
+lecture = "13"
+heading = "Байесовский A/B-тест"
+
+[refs.bayes-vs-freq]            # П5: сравнение подходов
+lecture = "13"
+heading = "Сравнение байесовского и частотного A/B-тестирования"

@@ -5,6 +5,9 @@
 # {{entities.*}} (словарь домена) и {{case.*}} (вход кейса), числа — {{n.*}} (реестр чисел эталонов).
 schema = "practice-skeleton/4"
 checks_mode = "build"                         # P1-07 §6: check/<шаг>.py — на сборке, в тетрадь не попадают
+# PF-00 §5.1: инструменты преамбулы teacher-ноутбука — имена сегментов kit/tools.py в порядке файла.
+# У П1 — типизированный блок P1-09 (последние определения sample_size/format_number); байты преамбулы прежние.
+tools = ["sample_size", "var_ratio_delta", "RatioStats", "ratio_delta_stats", "effect_estimate", "format_number"]
 id = "p1-clt-delta"
 version = 1
 title = "Практика 1: снижение порога предоплаты для новых пользователей"

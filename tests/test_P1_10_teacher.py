@@ -786,11 +786,12 @@ def test_reg_figure_axes_labelled(captured):
 
 
 def test_reg_refs_links(built):
-    """P1-09 I10 (регрессия): refs.toml — 6 id; ссылки относительные на лекцию 02."""
+    """P1-09 I10 (регрессия): id П1 — 6 штук; PF-00: таблица общая (31 id), id П1 входят в неё."""
     refs = tomllib.loads((KIT / "kit" / "refs.toml").read_text(encoding="utf-8"))["refs"]
     blocks = _blocks()
     all_blocks = "\n".join(str(v) for v in blocks.values())
-    assert set(refs) == REF_IDS, sorted(set(refs) ^ REF_IDS)
+    assert REF_IDS <= set(refs), sorted(REF_IDS - set(refs))
+    assert len(refs) == 31      # PF-00: 6 id П1 + 25 id для П2–П7
     for rid in sorted(REF_IDS):
         assert f"{{{{ref.{rid}}}}}" in all_blocks, rid
     md = _markdown(built["nb"])
@@ -798,7 +799,9 @@ def test_reg_refs_links(built):
     assert links
     for _text, href in links:
         assert not href.startswith("http") and "lectures/" in href
-    assert _git_diff_stat("practice-kit/kit/refs.toml") == ""
+    # PF-00 §5.2: refs.toml расширен 25 id для П2–П7 (таблица общая) — прежняя проверка «refs.toml не
+    # менялся с базы» снята; 6 id П1 и ссылки П1 выше сверены.
+
 
 
 # ================================================================ helpers I9
