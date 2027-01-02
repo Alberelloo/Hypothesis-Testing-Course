@@ -295,7 +295,7 @@ def test_l02_02c_05_boundaries_and_reports():
     names = subprocess.check_output(['git', 'diff', '--name-only', BASE_C], cwd=ROOT).decode('utf-8').splitlines()
     allowed = {REL, 'IMPROVEMENT-BACKLOG.md', 'tests/l0201_registry.json', 'tests/p106_registry.json',
                'tests/test_L02_02a.py', 'tests/test_L02_02b.py', 'tests/test_L02_02c.py', 'tests/test_ENV01.py',
-               'reports/coder-L02-02c.md', 'reports/tester-L02-02c.md', 'env/build.py', 'env/js/read.js', 'tests/test_ENV40.py', 'tests/test_P1_05_lecture.py', 'tests/test_P1_07_lecture.py', 'tests/test_AI_core_untouched.py', 'tests/test_P1_04_lecture.py', 'tests/test_L02_02d.py', 'reports/coder-L02-02d.md'}
+               'reports/coder-L02-02c.md', 'reports/tester-L02-02c.md', 'env/build.py', 'env/js/read.js', 'tests/test_ENV40.py', 'tests/test_P1_05_lecture.py', 'tests/test_P1_07_lecture.py', 'tests/test_AI_core_untouched.py', 'tests/test_P1_04_lecture.py', 'tests/test_L02_02d.py', 'reports/coder-L02-02d.md', 'reports/tester-L02-02d.md'}
     allowed |= {f'tests/test_L02_01{s}.py' for s in 'abcdefgh'}
     extra = [f for f in names if f not in allowed and not f.startswith('specs/L02-02')]
     assert extra == [], extra
