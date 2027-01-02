@@ -117,6 +117,17 @@ PF: dict[str, Expect] = {
         student_sha="fc09f47f007cb4ff26b4247ac7bedcd6670a635bb32c369ee7b2e6cc718960b2",
         truth_sha="6d07356f5a6651d7ceb92de050ad91f300bebbd7f5e9f1691e0448faa6b661ef",
         figure_count=1, html_tables=28, baseline="tests/p3_02_baseline.py"),   # 28 <table в HTML; display_data таблиц 22
+    "p4-sequential-ecom": Expect(
+        case="p4-sequential-ecom",
+        steps=("L1", "D1", "A1", "K1", "K2"),
+        step_types=("data-prep", "design", "validate", "estimate", "present"),
+        tools=("sample_size", "_diff_props", "z_test_props", "ni_test", "z_test_means",
+               "apply_decision_rule", "format_number", "gst_boundaries", "msprt_log_lambda",
+               "msprt_radius", "always_valid_p", "apply_decision_rule_sequential"),
+        extra_rubrics=("rubrics/decide.md",), numbers_count=188,
+        student_sha="f37315a296f273506158bb2b09f85dae7000eaec57361bb5adc8621da8a3b5de",
+        truth_sha="7064dacf2b132caff9bad740eab9c4bc6afae853662edfa7fd57f310fde1f634",
+        figure_count=1, html_tables=25, baseline="tests/p4_02_baseline.py"),   # 25 <table в HTML; display_data таблиц 19
 }
 CASES = sorted(PF)
 
