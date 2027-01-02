@@ -228,26 +228,31 @@ def _drop_comment_lines(source: str) -> str:
     return "\n".join(out)
 
 
-def _preamble_tools(ctx):
+def _preamble_tools(ctx, tools=None):
     """Текст `kit/tools.py` для преамбулы ноутбука.
 
-    P1-05 добавляет в tools.py блок под маркером; печатать его в преамбулах старых каркасов нельзя —
-    иначе меняются байты practice.ipynb П2–П7 (инвариант I11). Поэтому блок остаётся только у кейсов
-    генератора ecom-prepay/1, а прочим достаётся прежний текст.
-
-    P1-09: у ecom-prepay/1 преамбула = шапка (до `def sample_size`) + типизированный блок P1-09
-    от маркера, без легаси-функций. P1-10 §4.1: обе части печатаются без строк-комментариев —
-    инженерные заметки к сборке не текст тетради; `tools.py` при этом не меняется.
+    tools is None — прежнее поведение (P1-05/P1-09/P1-10; схемы /2, /3 и тесты, вызывающие без skel):
+    ecom-prepay/1 — шапка + блок после маркера, прочие — текст до маркера (I11).
+    tools — список имён из skeleton.toml (/4, PF-00 §5.1): шапка + выбранные сегменты в порядке
+    списка, разделённые S.TOOL_SEGMENT_SEP; каждая часть без строк-комментариев.
     """
+    if tools is None:
+        src = (KIT / ctx["domain"]["dgp"]["path"]).with_name("tools.py").read_text(encoding="utf-8")
+        cut = src.find(TOOLS_P1_05_MARKER)
+        if _case_dgp_id(ctx["case"]) != DGP_PREPAY.DGP_ID or cut == -1:
+            return src if cut == -1 else src[:cut].rstrip("\n") + "\n"
+        try:
+            i_func = src.index("def sample_size")
+        except ValueError:
+            raise BuildError("tools.py: нет `def sample_size` — шапку преамбулы П1 не собрать")
+        return _drop_comment_lines(src[:i_func]) + "\n" + _drop_comment_lines(src[cut:])
     src = (KIT / ctx["domain"]["dgp"]["path"]).with_name("tools.py").read_text(encoding="utf-8")
-    cut = src.find(TOOLS_P1_05_MARKER)
-    if _case_dgp_id(ctx["case"]) != DGP_PREPAY.DGP_ID or cut == -1:
-        return src if cut == -1 else src[:cut].rstrip("\n") + "\n"
-    try:
-        i_func = src.index("def sample_size")
-    except ValueError:
-        raise BuildError("tools.py: нет `def sample_size` — шапку преамбулы П1 не собрать")
-    return _drop_comment_lines(src[:i_func]) + "\n" + _drop_comment_lines(src[cut:])
+    head, segments = S.tool_segments(src)
+    missing = [name for name in tools if name not in segments]
+    if missing:
+        raise BuildError(f"skeleton.tools: имена не определены в kit/tools.py: {', '.join(missing)}")
+    return (_drop_comment_lines(head) + "\n"
+            + S.TOOL_SEGMENT_SEP.join(_drop_comment_lines(segments[name]) for name in tools))
 
 
 def load_inputs(case_path):
@@ -941,7 +946,10 @@ def _assemble_v4(ctx, blocks):
         nonlocal preamble_done
         if preamble_done:
             return
-        tools = _preamble_tools(ctx)
+        tools = skel.get("tools")
+        if not isinstance(tools, list):
+            raise BuildError("skeleton.toml /4: поле tools обязательно (PF-00 §5.1)")
+        tools = _preamble_tools(ctx, tools)
         code(PREAMBLE_HEAD + tools.strip("\n") + PREAMBLE_TAIL_V4, {"role": "tool"},
              {"tags": ["tool"], "jupyter": {"source_hidden": True}})
         preamble_done = True

@@ -1,4 +1,4 @@
-"""Резолвер ссылок teacher-ноутбука П1 на разделы лекции (P1-07 §4, инвариант I2).
+"""Резолвер ссылок teacher-ноутбуков практик /4 на разделы лекций (P1-07 §4, PF-00 §5.2; инвариант I2).
 
 `{{ref.<id>}}` → относительный путь из teacher-тетради экспорта Teacher-репозитория
 (`teacher/practices/p1/teacher/practice.ipynb`, `site/build_versions.py:206`):
@@ -62,6 +62,8 @@ def load_refs(path=None):
     for ref_id, item in refs.items():
         if not isinstance(item, dict) or set(item) != {"lecture", "heading"}:
             raise S.build_error()(f"{path}: refs.{ref_id} — нужны ровно lecture и heading")
+        if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", str(ref_id)):
+            raise S.build_error()(f"{path}: refs.{ref_id} — id из латиницы нижнего регистра, цифр и дефисов")
         lecture, heading = item.get("lecture"), item.get("heading")
         if not isinstance(lecture, str) or not re.fullmatch(r"\d{2}", lecture):
             raise S.build_error()(f"{path}: refs.{ref_id}.lecture = {lecture!r}: нужны две цифры, например \"02\"")

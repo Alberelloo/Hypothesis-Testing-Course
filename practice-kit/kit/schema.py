@@ -69,7 +69,51 @@ PHASE_KEYS_V3 = frozenset(("id", "kind", "title", "text", "step"))     # без 
 # P1-07 §6: `checks_mode = "build"` — проверки шага (`check/<шаг>.py`) исполняются на сборке, а не ячейками
 # в тетради; поле только у /4, отсутствие = прежнее поведение (ячейки role=check остаются в тетради).
 # extra_rubrics — рубрики без шага (P1-10 §4.3.4): файл проверяется как рубрика шага и печатается в rubrics.md после шагов; только /4.
-TOP_KEYS_V4 = TOP_KEYS_V3 | {"checks_mode", "extra_rubrics"}
+TOP_KEYS_V4 = TOP_KEYS_V3 | {"checks_mode", "extra_rubrics", "tools"}   # PF-00: tools — обязательный список /4
+# PF-00: инструменты преамбулы /4 выбираются каркасом по именам сегментов kit/tools.py.
+TOOLS_PATH = ROOT / "practice-kit" / "kit" / "tools.py"
+TOOL_NAME_RX = r"^[A-Za-z_][A-Za-z0-9_]*$"
+TOOL_SEGMENT_SEP = "\n\n"        # сегмент кончается "\n"; разделитель даёт ровно 2 пустые строки (как в tools.py)
+
+
+def tool_segments(source: str) -> tuple[str, dict[str, str]]:
+    """Разобрать текст Python-модуля на шапку и сегменты верхнего уровня (PF-00 §5.1).
+
+    Шапка — все строки до первой строки `def `/`class ` верхнего уровня (включая пустые перед ней).
+    Сегмент — узел FunctionDef/ClassDef верхнего уровня плюс все узлы верхнего уровня НЕ def/class
+    (import, присваивания, выражения), идущие после предыдущего def/class и до него; текст сегмента —
+    строки от первой строки первого такого узла (или от строки def/class, если их нет) до `end_lineno`
+    узла включительно, с конечным "\n". Комментарии и пустые строки между концом предыдущего
+    def/class и первым узлом сегмента в сегмент не входят. При повторном имени (легаси- и
+    типизированная версии) значение — последнее определение, позиция в dict — по первому.
+    Ошибки (`build_error()`): модуль без def/class верхнего уровня.
+    """
+    import ast
+    tree = ast.parse(source)
+    lines = source.split("\n")
+    nodes = tree.body
+    is_def = lambda n: isinstance(n, (ast.FunctionDef, ast.ClassDef))   # noqa: E731
+    first = next((n for n in nodes if is_def(n)), None)
+    if first is None:
+        raise build_error()("tools.py: нет ни одного def/class верхнего уровня")
+    head = "\n".join(lines[: first.lineno - 1]) + "\n"
+    segments: dict[str, str] = {}
+    pending: list = []
+    for node in nodes[nodes.index(first):]:
+        if not is_def(node):
+            pending.append(node)
+            continue
+        start = pending[0].lineno if pending else node.lineno
+        segments[node.name] = "\n".join(lines[start - 1: node.end_lineno]) + "\n"
+        pending = []
+    return head, segments
+
+
+def tool_names(source: str | None = None) -> tuple[str, ...]:
+    """Имена сегментов tools.py (или переданного текста) в порядке первого определения."""
+    return tuple(tool_segments(TOOLS_PATH.read_text(encoding="utf-8") if source is None else source)[1])
+
+
 PHASE_KEYS_V4 = PHASE_KEYS_V3
 CHECKS_MODES = ("cells", "build")
 DEFAULT_CHECKS_MODE = "cells"
