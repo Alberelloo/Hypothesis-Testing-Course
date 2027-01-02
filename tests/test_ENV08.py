@@ -498,7 +498,7 @@ def test_ENV65_synthetic_valid_minimal():
 
 # ---------------------------------------------------------------- ENV-133 (ENV-34a-fix): минуты в аудитории и self-фазы
 
-PILOT_SKELETON = ROOT / "practice-kit" / "skeletons" / "p3-offline" / "skeleton.toml"
+PILOT_SKELETON = ROOT / "practice-kit" / "skeletons" / "p4-sequential" / "skeleton.toml"
 SUB_PER_CHECKPOINT = 2 + 3 + 5   # подфазы точки: post + explain + review (ENV-08 §G); в тексте каркаса их нет
 
 
