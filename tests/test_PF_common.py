@@ -144,6 +144,18 @@ PF: dict[str, Expect] = {
         truth_sha="df1f4cc1436ffa5aeedfd15fce83715503d89c947aa1a70e5e6d0a5699c9bdcf",
         figure_count=1, html_tables=18, baseline="tests/p5_01_baseline.py",   # 18 <table в HTML; display_data таблиц 13
         stream_outputs=13),
+    "p6-cluster-ecom": Expect(
+        case="p6-cluster-ecom",
+        steps=("L1", "A1", "K1", "K2"),
+        step_types=("data-prep", "validate", "estimate", "present"),
+        tools=("sample_size", "_diff_props", "z_test_props", "ni_test", "apply_decision_rule",
+               "format_number", "mcse_proportion", "format_number_p6", "publish_p6", "cluster_summary",
+               "icc_anova", "design_effect", "_ib_cf", "_ib_ix", "t_sf", "t_quantile", "cr1_diff",
+               "mde_at_counts", "perm_pvalue", "perm_ci_inversion"),
+        extra_rubrics=("rubrics/decide.md",), numbers_count=164,
+        student_sha="6a46ec3dbb8094b9cf96e6761a982d418c044111d77cb14ed05d64e0903a89e0",
+        truth_sha="74f76f272cd55eea8062bfc69d0e40f45bb5afbdbcc12f73054282d05dd5505d",
+        figure_count=1, html_tables=17, baseline="tests/p6_01_baseline.py", stream_outputs=4),
 }
 CASES = sorted(PF)
 
