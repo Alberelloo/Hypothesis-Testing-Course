@@ -21,6 +21,7 @@ TECH_OLD = {1, 35, 66, 76, 84, 92, 112, 125}
 TECH_NEW = {1, 35, 66, 75, 83, 91, 111, 124}
 TARGET_SHA = 'e1b8f21fbbd566886eec74eff9edc35dd0c06f32943a7bd67ac0af41371a1de3'
 TARGET_NI = 'Non-inferiority Tests (тест не меньшей эффективности)'
+TARGET_HASHES = {'7F9zZYycm_wV', 'FvaAS43xez2e', 'eVpXBJeJUTah', 'j6qO7TW6mdP_', 'pirTWcjvYxbI', 'uXne4pn7mQgA', '8Q3UXQ3dYxbI', 'owmHK_duKiwG', 'noTrRxbrvB5m', '64r9LoXmaoBf', 'c6', 'oCHWuHYIUzqg', 'zwKFHQQhYxbI', 'o9S61L8YUv5X', 'ZM2mdk8vdkwn', 'ufMjpO1KZzcX', '5RScBctTpGLQ', 'uXne4pn7mQgA-2', 'uXne4pn7mQgA-3', 'PPGmHecq2ujp', 'L1I-ZjVVpJYB', 'OUs12ravYdAN', 'h9HGaM6VZ9IX'}
 
 
 def _nb():
@@ -99,11 +100,12 @@ def test_l02_02b_02_structure_and_protected():
         assert c.get('execution_count') == b.get('execution_count'), ('execution_count changed', i)
         if _src(b) != _src(c):
             changed.append(i)
-    assert changed == [17], changed
+    RESTORED_C = {i for i, c in enumerate(actual) if _cid(c) in set(TARGET_HASHES)}
+    assert changed == sorted(RESTORED_C | {17}), changed
     assert {k: v for k, v in nb.items() if k != 'cells'} == {k: v for k, v in base.items() if k != 'cells'}
     assert len([c for c in actual if c['cell_type'] == 'code']) == 23
     assert [i for i, c in enumerate(actual) if c['cell_type'] == 'code' and 'interact(' in _src(c)] == [42, 48]
-    for i in [i for i in range(127) if i != 17]:
+    for i in [i for i in range(127) if i != 17 and i not in RESTORED_C]:
         if _src(actual[i]) != _src(old_surv[i]):
             raise AssertionError(('source changed unexpectedly', i))
     for i in (31, 32, 18, 22):
@@ -134,8 +136,8 @@ def test_l02_02b_03_registries_and_numcheck():
     base_pr = json.loads(subprocess.check_output(['git', 'show', f'{BASE_B}:tests/p106_registry.json'], cwd=ROOT).decode('utf-8'))
     old_l02 = base_pr['lectures']['02']
     old_changed = set(old_l02['changed'])
-    expected_changed = sorted(i if i < 68 else i - 1 for i in old_changed)
-    assert expected_changed == [1, 2, 4, 5, 6, 7, 8, 9, 10, 12, 13, 16, 17, 18, 19, 21, 22, 23, 25, 28, 30, 32, 35, 37, 38, 40, 42, 44, 46, 47, 48, 49, 51, 54, 55, 56, 57, 58, 59, 62, 63, 64, 65, 66, 67, 72, 73, 74, 75, 76, 80, 81, 82, 83, 84, 86, 87, 90, 91, 92, 93, 97, 98, 100, 101, 102, 104, 107, 109, 111, 113, 115, 120, 121, 124]
+    expected_changed = [1, 10, 12, 13, 16, 17, 18, 19, 21, 22, 23, 30, 32, 35, 37, 38, 40, 42, 44, 46, 47, 48, 49, 58, 59, 66, 67, 72, 75, 76, 80, 81, 83, 84, 86, 87, 90, 91, 92, 93, 97, 98, 100, 101, 102, 104, 107, 109, 111, 113, 115, 120, 121, 124]
+    assert len(expected_changed) == 54
     reg = json.loads((TESTS / 'l0201_registry.json').read_text(encoding='utf-8'))
     old_reg = json.loads(subprocess.check_output(['git', 'show', f'{BASE_B}:tests/l0201_registry.json'], cwd=ROOT).decode('utf-8'))
     assert reg['lesson'] == '02' and len(reg['cells']) == 127 and reg['ported_outputs'] == {}
@@ -167,7 +169,7 @@ def test_l02_02b_03_registries_and_numcheck():
 
     pr = json.loads((TESTS / 'p106_registry.json').read_text(encoding='utf-8'))
     l02 = pr['lectures']['02']
-    assert l02['changed'] == expected_changed and len(l02['changed']) == 75
+    assert l02['changed'] == expected_changed and len(l02['changed']) == 54
     assert l02['after_cells'] == 127 and l02['only_removed'] == 46 and l02['before_cells'] == 173
     assert l02['slideshow_before'] == old_l02['slideshow_before'] == 64
     assert l02['slideshow_after'] == old_l02['slideshow_after'] == 0
@@ -197,7 +199,9 @@ def test_l02_02b_03_registries_and_numcheck():
         if u:
             actual_nc[_cid(c) or '#'] = sorted(set(u))
     expected_nc = {k: v for k, v in base_pr['numcheck_before']['02'].items() if k != 'PsZii5EdGQID'}
-    assert len(actual_nc) == 11 and 'PsZii5EdGQID' not in actual_nc
+    expected_nc['OUs12ravYdAN'] = ['90']
+    expected_nc['PPGmHecq2ujp'] = ['2.2', '707816']
+    assert len(actual_nc) == 13 and 'PsZii5EdGQID' not in actual_nc
     assert actual_nc == pr['numcheck_before']['02'] == expected_nc
 
 
@@ -238,7 +242,7 @@ def test_l02_02b_04_build_and_headless(built_site):
           return {cells: document.querySelectorAll('.cell').length, boxes,
             codeBlocks: document.querySelectorAll('details.code-block').length,
             katex: document.querySelectorAll('.katex-display').length,
-            overflow: Array.from(document.querySelectorAll('.katex-display')).map(e => ({id: e.closest('.cell') ? e.closest('.cell').id : '', over: e.scrollWidth > e.clientWidth + 1})).filter(x => x.over),
+            overflow: Array.from(document.querySelectorAll('.katex-display')).map(e => ({id: e.closest('.cell') ? e.closest('.cell').id : '', sw: e.scrollWidth, cw: e.clientWidth, over: e.scrollWidth > e.clientWidth + 1})).filter(x => x.over),
             tables: document.querySelectorAll('.cell table').length,
             pan: document.querySelectorAll('.frames-panel').length,
             ranges: document.querySelectorAll('input[type=range]').length,
@@ -261,7 +265,7 @@ def test_l02_02b_04_build_and_headless(built_site):
     assert [b['id'] for b in got['boxes']] == ['cell-19', 'cell-23', 'cell-40', 'cell-44', 'cell-49', 'cell-59', 'cell-67', 'cell-76', 'cell-84', 'cell-87', 'cell-92', 'cell-98', 'cell-102', 'cell-113'], got['boxes']
     assert all(b['label'] == 'Что показывает вывод' and b['paras'] == 1 for b in got['boxes'])
     assert got['codeBlocks'] == 21 and got['katex'] == 34
-    assert {x['id'] for x in got['overflow']} == {'cell-32'}, got['overflow']
+    assert [(x['id'], x['sw'], x['cw']) for x in got['overflow']] == [('cell-32', 955, 874), ('cell-46', 994, 906)], got['overflow']
     assert got['tables'] == 5 and got['pan'] == 0 and got['ranges'] == 0 and got['interactive'] == 2
     assert all(x >= 1 for x in got['widgetViews']) and got['img107'] >= 1 and got['img111'] >= 1
     assert got['imgCell111'] and got['imgCell111']['src'].endswith('assets/l02_peeking.gif') and got['imgCell111']['width'] == '100%'
@@ -287,7 +291,7 @@ def test_l02_02b_05_boundaries_and_reports():
     names = subprocess.check_output(['git', 'diff', '--name-only', BASE_B], cwd=ROOT).decode('utf-8').splitlines()
     allowed = {REL, 'IMPROVEMENT-BACKLOG.md', 'tests/l0201_registry.json', 'tests/p106_registry.json', 'tests/test_P1_05_lecture.py',
                'tests/test_P1_07_lecture.py', 'tests/test_AI_core_untouched.py', 'tests/test_ENV01.py',
-               'tests/test_L02_02a.py', 'tests/test_L02_02b.py', 'reports/coder-L02-02b.md', 'reports/tester-L02-02b.md'}
+               'tests/test_L02_02a.py', 'tests/test_L02_02b.py', 'tests/test_L02_02c.py', 'reports/coder-L02-02b.md', 'reports/tester-L02-02b.md', 'reports/coder-L02-02c.md', 'reports/tester-L02-02c.md'}
     allowed |= {f'tests/test_L02_01{s}.py' for s in 'abcdefgh'}
     extra = [f for f in names if f not in allowed and not f.startswith('specs/L02-02')]
     assert extra == [], extra

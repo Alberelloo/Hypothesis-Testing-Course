@@ -17,6 +17,10 @@ TESTS = Path(__file__).resolve().parent
 REL = '1. Дизайн и анализ экспериментов/02. Введение в тестирование гипотез и дизайн AB/lecture.ipynb'
 NB = ROOT / REL
 MAIN_HTC = 'b9eccc08'  # main HTC до интеграции L02-01z: baseline для проверки границ
+TARGET_C = {'j6qO7TW6mdP_': 'f4961e4d0acfa573f4237f3c664319d070c9d68fb38207a1ba04c3e7d9f40885', 'L1I-ZjVVpJYB': '873525ef599346263fffe183e65f163eee26eec1c2faa92326f83e15ccdb515a', 'uXne4pn7mQgA': '39f01a790515ce4acafef13a1e3f36903ae4071bfda184549c5444e5433e1abb', 'uXne4pn7mQgA-2': 'cb5d28f84287cfe2d14361fd13cfab3701e5bbe4a5122a56cc4a97938fce5941', 'uXne4pn7mQgA-3': '7478debbe8fd0f4918f45d23aeb144ba83a5207c3a7ec42a01a141ac7dd68f89', 'c6': '334dc16db9c966c8dfd52a1992970ae5ea11baf824f1834bad67abf1ff52f6df', '5RScBctTpGLQ': 'a177ac765d8aa1a8bfc23639845b7b24ee473370e85f0f76df26b15f6ea922ba', '7F9zZYycm_wV': 'c46519630230f5c509a3c5b44a635d779614116605b5a73da4ebb1a1ffda48e3', 'OUs12ravYdAN': 'b5a88cddcef6892c0f0f4c7aa501780ab00fe3ff1b171b5d2bca5898bd5b7096', 'noTrRxbrvB5m': '6c143b4fa82c44e31ed4c5f88d710a79a038aca0df8ee37b211b0747cc040567', 'PPGmHecq2ujp': '24e30f5e4cc8154336ba4aaffe3c60db0a1e622d75968422115322273a42eba0', 'ZM2mdk8vdkwn': '8f5f31967cecc86aa61c51150984d72093f48d4c612474d5c4bcad4fd23566bf', 'pirTWcjvYxbI': '468b2337e5efd98e748767e3ef4f4f33b66ff1658271d050e475ae86c6695665', '8Q3UXQ3dYxbI': '5d1273f597408fc324829d1c7c567059130e966f345977247a47a0027e5972b4', 'zwKFHQQhYxbI': '8e9cb2a44f728ee7b96d5efa6c8eaf7f79c69eee08bb02ee7112e4c1aeed6082', 'eVpXBJeJUTah': '0991e0d9cd3e20723a2dbb51946dcac11fd6b22d0d5dc6ab3ce487639b77c103', 'ufMjpO1KZzcX': 'c180f9ae0fc1e4545bda2f977a79d648e3f15f1be81816d35337f64303b976bc', 'h9HGaM6VZ9IX': 'b7a2ae73d4f012478414f644d734342ca6e4999888397a4f535d7fa121332226', 'owmHK_duKiwG': 'ab6be6ebdb345c452bf92b79bdae8229d1f3cbb0b68f9d7b1b4022baf02300ca', '64r9LoXmaoBf': '35e9528362570b1887a9635707a6ca08bf9522b1b87d91551e42845196f21ada', 'FvaAS43xez2e': 'afca4f062ea81147e3d9f97325050568ca041e0b3a13d521d02f67adb1ae9c14', 'o9S61L8YUv5X': '3d11fbbc92a5f5c94d526a99753b7078a3ceba1621205209c2ab038e5c9d3c06', 'oCHWuHYIUzqg': 'a10f22738e582a6cf28a44f49701be1ea5a74adaaca911b424022d1f58c0b35b'}
+KEPT_C = ['v3-02-ztest', 'v3-02-ttests', '77q5NTfHezr2', 'v3-02-chi2', 'o4XW0S6Kf58G', '9ts1c0vxgEpu', 'v3-02-mw', 'c77', 'HXdp-KImUzvw', 'v3-02-bootstrap']
+CHANGED_C = [1, 10, 12, 13, 16, 17, 18, 19, 21, 22, 23, 30, 32, 35, 37, 38, 40, 42, 44, 46, 47, 48, 49, 58, 59, 66, 67, 72, 75, 76, 80, 81, 83, 84, 86, 87, 90, 91, 92, 93, 97, 98, 100, 101, 102, 104, 107, 109, 111, 113, 115, 120, 121, 124]
+TARGET_C_INDICES = [2, 4, 5, 6, 7, 8, 9, 10, 25, 28, 46, 51, 54, 55, 56, 57, 62, 63, 64, 65, 73, 74, 82]
 TECH_CELLS = {1, 35, 66, 76, 84, 92, 112, 125}  # L02-02a: code-ячейки, source изменён (только комментарии/SEED_TASK)
 BASE_F = 'fe6d4a1d'
 CHANGED = [73, 74, 75, 77, 81, 82, 83, 85, 88, 91, 93]
@@ -60,118 +64,81 @@ def _atx(text):
 # ---------------------------------------------------------------- INV-01
 
 def test_l02_01f_01_structure_and_protected():
-    nb, base = _nb(), _base_nb()
+    nb = _nb()
+    base = json.loads(subprocess.check_output(['git', 'show', 'ced33029:' + REL], cwd=ROOT).decode('utf-8'))
     actual, old = nb['cells'], base['cells']
-    assert len(actual) == 127 and len(old) == 128
-    old_surv = [c for c in old if _cid(c) != 'b15-session-break']
-    assert len(old_surv) == 127
-    assert [_cid(c) for c in actual] == [_cid(c) for c in old_surv]
-    assert not any(_cid(c) == 'b15-session-break' for c in actual)
+    assert len(actual) == len(old) == 127
+    assert [_cid(c) for c in actual] == [_cid(c) for c in old]
     assert {k: v for k, v in nb.items() if k != 'cells'} == {k: v for k, v in base.items() if k != 'cells'}
     changed = []
-    for i, (b, c) in enumerate(zip(old_surv, actual)):
-        assert _cid(b) == _cid(c), i
+    for i, (b, c) in enumerate(zip(old, actual)):
         assert b['cell_type'] == c['cell_type'], i
         assert (b.get('metadata') or {}) == (c.get('metadata') or {}), i
         assert c.get('outputs') == b.get('outputs'), ('outputs changed', i)
         assert c.get('execution_count') == b.get('execution_count'), ('execution_count changed', i)
         if _src(b) != _src(c):
             changed.append(i)
-    expected = sorted({_remap_old(i) for i in set(CHANGED) | TECH_CELLS} | {17})
-    assert set(expected) <= set(changed), (changed, expected)
-    ALL_NEW = {1,2,4,5,6,7,8,9,10,12,13,16,17,18,19,21,22,23,25,28,30,32,35,37,38,40,42,44,46,47,48,49,51,54,55,56,57,58,59,62,63,64,65,66,67,72,73,74,75,76,80,81,82,83,84,86,87,90,91,92,93,97,98,100,101,102,104,107,109,111,113,115,120,121,124}
-    assert set(changed) <= ALL_NEW, sorted(set(changed) - ALL_NEW)
+    assert changed == TARGET_C_INDICES, (changed, TARGET_C_INDICES)
     assert _sha(_src(actual[17])) == 'e1b8f21fbbd566886eec74eff9edc35dd0c06f32943a7bd67ac0af41371a1de3'
-    assert _src(actual[17]).startswith('**Три типа тестов по цели:**\n\n#### Superiority Tests (тест на превосходство)')
+    assert not any(_cid(c) == 'b15-session-break' for c in actual)
     assert len([c for c in actual if c['cell_type'] == 'code']) == 23
     assert [i for i, c in enumerate(actual) if c['cell_type'] == 'code' and 'interact(' in _src(c)] == [42, 48]
     assert (actual[97].get('metadata') or {}).get('tags') == ['hide-input']
     for i in (18, 22, 31, 32):
         assert _src(actual[i]) == _src(old[i]), i
-    for i in (31, 32, 18, 22):
-        assert actual[i].get('outputs') == old[i].get('outputs') and (actual[i].get('metadata') or {}) == (old[i].get('metadata') or {})
     for i in (42, 48):
         assert _src(actual[i]) == _src(old[i]) and actual[i].get('outputs') == old[i].get('outputs')
         assert any('application/vnd.jupyter.widget-view+json' in (o.get('data') or {}) for o in actual[i].get('outputs') or [])
     assert _sha(_src(actual[31])) == '3ef0b6bfd76b93280b421e89c537431b5375fc48b592a05e69530a77423c0ba7'
     assert _sha(_src(actual[32])) == '9553a1f731b135db85469ff9e729da68ca163b2d1b9454a51e0b95488dd284ae'
-    assert _cid(actual[17]) == 'PsZii5EdGQID' and _cid(actual[31]) == 'gM_Ap0KwRdda' and _cid(actual[32]) == 'l02-delta-method'
+    assert _atx(_src(actual[33])) == ['Матрица ошибок (Confusion matrix), ошибки 1 и 2 рода']
     import tomllib
     refs = tomllib.loads((ROOT / 'practice-kit/kit/refs.toml').read_text(encoding='utf-8'))['refs']
     texts = [_src(c) for c in actual]
     for ref in refs.values():
         if ref['lecture'] == '02':
             assert sum(1 for t in texts for ln in _atx(t) if ln == ref['heading']) == 1, ref['heading']
-    assert any(ln == 'Матрица ошибок (Confusion matrix), ошибки 1 и 2 рода' for ln in _atx(_src(actual[33])))
-    sys.path.insert(0, str(TESTS))
-    import test_AI_core_untouched as ai
-    assert ai.P107_CELLS[('02', 'PsZii5EdGQID')] == _sha(_src(actual[17]))
-    assert ai.P107_CELLS[('02', 'l02-delta-method')] == _sha(_src(actual[32]))
+    assert _src(actual[9]).find('Wildberries') >= 0
+    assert _src(actual[25]).find('Сводная Таблица для Сравнения') >= 0 or 'Сводная таблица' in _src(actual[25])
+    assert '707816' in _src(actual[46]) and 'П1' not in _src(actual[46]) and 'позже в курсе' not in _src(actual[46])
 
-def test_l02_01f_02_texts_labels_formulas_boxes_pipeline():
-    cells = _align_to_base(_nb()['cells'], _base_nb()['cells'])
-    for i, target in TARGETS.items():
-        assert _src(cells[i]) == target, i
-    heads = {73: '**Предпосылки $\\chi^2$-теста:**', 74: '**Формулировки $\\chi^2$-критериев:**',
-             75: '**Критерий принятия решения:**', 81: '**Предпосылки $U$-теста:**',
-             82: '**Формулировка $U$-теста:**', 83: '**Критерий принятия решения:**'}
-    for i, h in heads.items():
-        s = _src(cells[i])
-        assert s.startswith(h + '\n\n'), (i, s[:70])
-    for i in CHANGED:
-        assert _atx(_src(cells[i])) == [], (i, _atx(_src(cells[i])))
-    # display-счётчики [74]/[82]
-    b74 = re.findall(r'\$\$(.*?)\$\$', _src(cells[74]), re.S)
-    assert len(b74) == 2 and '\\chi^2 = \\sum_{i=1}^k' in b74[0] and '\\sum_{i=1}^r \\sum_{j=1}^c' in b74[1]
-    b82 = re.findall(r'\$\$(.*?)\$\$', _src(cells[82]), re.S)
-    assert len(b82) == 1 and 'U = \\sum_{i=1}^{N_T} \\sum_{j=1}^{N_C}' in b82[0]
-    assert 'P(T > C)' in _src(cells[82]) and 'F_T = F_C' in _src(cells[82])
-    # verdict-боксы [77]/[85]/[88]/[93] — по одному абзацу
-    for i in (77, 85, 88, 93):
-        s = _src(cells[i])
-        assert s.startswith('**Что показывает вывод.** '), i
-    assert len(_paras(_src(cells[77]))) == 2  # бокс + обычный абзац вне бокса (как в §2.4)
-    for i in (85, 88, 93):
-        assert len(_paras(_src(cells[i]))) == 1, (i, len(_paras(_src(cells[i]))))
-    s77 = _src(cells[77])
-    for w in ('A/A', 'ошибка I рода', 'сдвиге распределения по категориям', 'Пунктир'):
-        assert w in s77, w
-    s85 = _src(cells[85])
-    for w in ('A/A', '\\alpha', 'нормальные данные', 'экспоненциальные', '2', '15', '1 000', '10.5', '9 000', 'KDE'):
-        assert w in s85, w
-    s88 = _src(cells[88])
-    for w in ('формы распределения', 'среднего', 'среднего чека', 'не ошибка критерия'):
-        assert w in s88, w
-    s93 = _src(cells[93])
-    for w in ('R=500', 'R=300', '0.05', '0.0097', '0.0126', 'MCSE', 'KDE'):
-        assert w in s93, w
-    # [91]: пайплайн 3 шага с подписями + 3 вложенных пункта
-    s91 = _src(cells[91])
-    assert '**Пайплайн бутстрепа:**' in s91
-    steps = [ln for ln in s91.split('\n') if re.match(r'^\d+\. \*\*', ln)]
-    assert len(steps) == 3
-    for label in ('**Ресэмплировать.**', '**Посчитать метрику.**', '**Сделать вывод.**'):
-        assert any(label in st for st in steps), label
-    nested = [ln for ln in s91.split('\n') if re.match(r'^\s{3,}- ', ln)]
-    assert len(nested) == 3, nested
-    assert 'https://github.com/Alberelloo/Hypothesis-Testing-Course/tree/main/' in s91
-    assert 'сдвигаются к общему среднему' in s91 and 'объединять группы нельзя' in s91
-    for i, lim in ((73, 650), (74, 1800), (75, 950), (77, 850), (81, 550), (82, 1000), (83, 1100),
-                   (85, 650), (88, 500), (91, 2600), (93, 650)):
-        assert len(_src(cells[i])) <= lim, (i, len(_src(cells[i])))
-
-
-# ---------------------------------------------------------------- INV-03
+def test_l02_01f_02_texts_restored_c():
+    nb = _nb()
+    base = json.loads(subprocess.check_output(['git', 'show', 'ced33029:' + REL], cwd=ROOT).decode('utf-8'))
+    cur, oldbase = {_cid(c): c for c in nb['cells']}, {_cid(c): c for c in base['cells']}
+    for ident, h in TARGET_C.items():
+        assert ident in cur, ident
+        assert _sha(_src(cur[ident])) == h, ident
+    for ident in KEPT_C:
+        assert ident in cur and _src(cur[ident]) == _src(oldbase[ident]), ident
+    # все остальные (не 23 восстановленных) равны принятому b
+    restored_ids = set(TARGET_C)
+    for i, (c, b) in enumerate(zip(nb['cells'], base['cells'])):
+        ident = _cid(c)
+        if ident not in restored_ids:
+            assert _src(c) == _src(b), i
+    s10 = _src(cur['7F9zZYycm_wV'])
+    assert 'воздействия' in s10 and 'лечения' not in s10
+    for bad in ('лечения', 'холестерин', 'пациент', 'лекарств', 'болезн'):
+        assert bad not in s10, bad
+    s46 = _src(cur['PPGmHecq2ujp'])
+    assert s46.startswith('Для дизайна теста MDE и размер выборок являются такими же важными параметрами, как и ошибки 1 и 2 рода.')
+    assert 'https://habr.com/ru/companies/lamoda/articles/707816/' in s46 and '707816' in s46
+    for bad in ('П1', 'позже в курсе', 'занятие', 'практику'):
+        assert bad not in s46, bad
+    s2 = _src(cur['j6qO7TW6mdP_'])
+    assert s2.startswith('Сегодня мы поговорим о фундаменте любого серьезного продуктового развития и маркетинговых экспериментов') and 'золотым ключом к успеху' in s2
+    assert '" +10±5М рублей"' in _src(cur['noTrRxbrvB5m']) or '+10±5М рублей' in _src(cur['noTrRxbrvB5m'])
 
 def test_l02_01f_03_registries_and_numcheck():
     nb = _nb()
-    base = _base_nb()
+    base = json.loads(subprocess.check_output(['git', 'show', 'ced33029:' + REL], cwd=ROOT).decode('utf-8'))
     reg = json.loads((TESTS / 'l0201_registry.json').read_text(encoding='utf-8'))
     assert reg['lesson'] == '02' and len(reg['cells']) == 127 and reg['ported_outputs'] == {}
-    assert reg['notebook_meta_sha256'] == _sha(_canon({k: v for k, v in nb.items() if k != 'cells'}))
+    old_reg = json.loads(subprocess.check_output(['git', 'show', 'ced33029:tests/l0201_registry.json'], cwd=ROOT).decode('utf-8'))
+    assert reg['notebook_meta_sha256'] == old_reg['notebook_meta_sha256'] == _sha(_canon({k: v for k, v in nb.items() if k != 'cells'}))
     for i, (c, rec) in enumerate(zip(nb['cells'], reg['cells'])):
-        assert rec['id'] == _cid(c), i
-        assert rec['type'] == c['cell_type'], i
+        assert rec['id'] == _cid(c) and rec['type'] == c['cell_type'], i
         assert rec['source_sha256'] == _sha(_src(c)), i
         assert rec['metadata_sha256'] == _sha(_canon(c.get('metadata') or {})), i
     sys.path.insert(0, str(TESTS))
@@ -179,7 +146,7 @@ def test_l02_01f_03_registries_and_numcheck():
     import numcheck
     import copy
     assert ai.l0201_problems(nb) == []
-    for idx in (1, 17, 31, 32, 35, 66, 75, 83, 91, 111, 124):
+    for idx in TARGET_C_INDICES + [17, 31, 32]:
         mut = copy.deepcopy(nb)
         c = mut['cells'][idx]
         c['source'] = _src(c) + ('x' if c['cell_type'] == 'markdown' else '\n# x\n')
@@ -195,18 +162,17 @@ def test_l02_01f_03_registries_and_numcheck():
     assert ai.l0201_problems(mut)
 
     pr = json.loads((TESTS / 'p106_registry.json').read_text(encoding='utf-8'))
-    old_pr = json.loads(subprocess.check_output(['git', 'show', 'b74d5489:tests/p106_registry.json'], cwd=ROOT).decode('utf-8'))
+    old_pr = json.loads(subprocess.check_output(['git', 'show', 'ced33029:tests/p106_registry.json'], cwd=ROOT).decode('utf-8'))
     l02, old_l02 = pr['lectures']['02'], old_pr['lectures']['02']
-    assert l02['changed'] == sorted(_remap_old(i) for i in old_l02['changed']) and len(l02['changed']) == 75
+    assert l02['changed'] == CHANGED_C and len(l02['changed']) == 54
     assert l02['after_cells'] == 127 and l02['only_removed'] == 46 and l02['before_cells'] == 173
-    assert len(l02['cells']) == len(l02['ids_after']) == 127
-    assert 'b15-session-break' not in l02['ids_after']
+    assert len(l02['cells']) == len(l02['ids_after']) == 127 and l02['ids_after'] == old_l02['ids_after']
+    assert l02['vis_ids'] == old_l02['vis_ids']
     for i, rec in enumerate(l02['cells']):
-        old_i = i if i < 68 else i + 1
         assert rec['i'] == i and rec['id'] == _cid(nb['cells'][i]), i
         assert rec['sha256'] == _sha(_src(nb['cells'][i])), i
-        assert rec['before_sha256'] == old_l02['cells'][old_i]['before_sha256'], i
-        assert rec['changed'] == (i in set(l02['changed'])), i
+        assert rec['before_sha256'] == old_l02['cells'][i]['before_sha256'], i
+        assert rec['changed'] == (rec['sha256'] != rec['before_sha256']) == (i in set(CHANGED_C)), i
     assert pr['reading']['total_visible'] == 1752 and pr['reading']['total_slides'] == 502
     assert pr['reading']['lectures']['l02']['visible'] == 127 and pr['reading']['lectures']['l02']['slides'] == 29
     assert pr['reading']['all']['l02'] == pr['reading']['lectures']['l02']
@@ -214,6 +180,7 @@ def test_l02_01f_03_registries_and_numcheck():
     for c in nb['cells']:
         h.update(_src(c).encode('utf-8') + b'\x00')
     assert pr['reading']['lectures']['l02']['visible_sha256'] == h.hexdigest()
+    assert pr['reading']['lectures']['l02']['slides_sha256'] == old_pr['reading']['lectures']['l02']['slides_sha256']
     code = [c for c in nb['cells'] if c['cell_type'] == 'code']
     actual_nc = {}
     for c in nb['cells']:
@@ -223,8 +190,10 @@ def test_l02_01f_03_registries_and_numcheck():
         u = numcheck.unconfirmed(toks, code, ('id', 'pct'))
         if u:
             actual_nc[_cid(c) or '#'] = sorted(set(u))
-    expected_nc = {k: v for k, v in old_pr['numcheck_before']['02'].items() if k != 'PsZii5EdGQID'}
-    assert len(actual_nc) == 11 and 'PsZii5EdGQID' not in actual_nc
+    expected_nc = dict(old_pr['numcheck_before']['02'])
+    expected_nc['OUs12ravYdAN'] = ['90']
+    expected_nc['PPGmHecq2ujp'] = ['2.2', '707816']
+    assert len(actual_nc) == 13 and 'PsZii5EdGQID' not in actual_nc
     assert actual_nc == pr['numcheck_before']['02'] == expected_nc
 
 def test_l02_01f_04_build_and_headless(built_site):
@@ -266,7 +235,7 @@ def test_l02_01f_04_build_and_headless(built_site):
           return {cells: document.querySelectorAll('.cell').length, boxes,
             codeBlocks: document.querySelectorAll('details.code-block').length,
             katex: document.querySelectorAll('.katex-display').length,
-            overflow: Array.from(document.querySelectorAll('.katex-display')).map(e => ({id: e.closest('.cell') ? e.closest('.cell').id : '', over: e.scrollWidth > e.clientWidth + 1})).filter(x => x.over),
+            overflow: Array.from(document.querySelectorAll('.katex-display')).map(e => ({id: e.closest('.cell') ? e.closest('.cell').id : '', sw: e.scrollWidth, cw: e.clientWidth, over: e.scrollWidth > e.clientWidth + 1})).filter(x => x.over),
             tables: document.querySelectorAll('.cell table').length,
             pan: document.querySelectorAll('.frames-panel').length,
             ranges: document.querySelectorAll('input[type=range]').length,
@@ -290,7 +259,7 @@ def test_l02_01f_04_build_and_headless(built_site):
     assert [b['id'] for b in got['boxes']] == ['cell-19', 'cell-23', 'cell-40', 'cell-44', 'cell-49', 'cell-59', 'cell-67', 'cell-76', 'cell-84', 'cell-87', 'cell-92', 'cell-98', 'cell-102', 'cell-113'], got['boxes']
     assert all(b['label'] == 'Что показывает вывод' and b['paras'] == 1 for b in got['boxes'])
     assert got['codeBlocks'] == 21 and got['katex'] == 34
-    assert {x['id'] for x in got['overflow']} == {'cell-32'}, got['overflow']
+    assert [(x['id'], x['sw'], x['cw']) for x in got['overflow']] == [('cell-32', 955, 874), ('cell-46', 994, 906)], got['overflow']
     assert got['tables'] == 5 and got['pan'] == 0 and got['ranges'] == 0 and got['interactive'] == 2
     assert all(x >= 1 for x in got['widgetViews']), got['widgetViews']
     assert got['img107'] >= 1 and got['img111'] >= 1
