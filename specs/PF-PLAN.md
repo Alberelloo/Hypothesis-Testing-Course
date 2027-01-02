@@ -2,7 +2,8 @@
 
 - **Статус:** v1.1 — **решения Д-1…Д-9 и порядок PLAN-REG → PF-00 → PF-2 … PF-7 приняты lead 2027-01-02**.
   v1.0 — оркестратор GLM 5.4, подагент `p109-glm-spec`, задача C трёхчастного запроса lead, 2027-01-02.
-  План + декомпозиция; первая практика — `specs/P2-01.md` (черновик v0.9, к выдаче — после PLAN-REG и PF-00).
+  План + декомпозиция; первая практика — `specs/P2-01.md` v1.0 (`ready`, 2027-01-02: пять шагов D1→L1→A1→K1→K2,
+  волны PF-2-1…PF-2-4, 6 открытых вопросов в §11 спеки — к решению lead до выдачи PF-2-1).
   Стандарт — `specs/PRACTICE-FORMAT.md`; порядок/номера — `specs/PLAN-REG.md` (выполняется **до** PF-2).
 - **Результат:** шесть практик (П2, П3, П4, П5 Байесовские, П6 Кластерные, П7) в формате `practice-skeleton/4`:
   teacher «аналитик в ноутбуке» (I → DATA → TASK → CRIT → скрытая преамбула → шаги `case`), student по стандарту,
@@ -59,7 +60,16 @@
 
 | Практика | Волны (ветка → коммит) | Зависимости | Оценка |
 |---|---|---|---|
-| **PF-2 П2 z-тест** (1.5 ч) | PF-2-1 кит-инструменты (типизация `z_test_props/ni_test/z_test_means/apply_decision_rule`, докстринги; refs 02/04/08) → PF-2-2 каркас (schema/4: text/rubrics/solution/check, compose, build, seed, baseline, reviews) → PF-2-3 student → тестер (`test_P2_teacher.py` + stats-review) → PF-2-4 docs (ADR, README, HANDOFF, PROGRESS, бэклог, `migration/П2.toml`, export/verify) | PF-00, PLAN-REG | 2–3 дня, ~6 коммитов |
+| **PF-2 П2 z-тест** (1.5 ч) | PF-2-1 кит-инструменты (типизированные `_diff_props/z_test_props/ni_test/z_test_means/apply_decision_rule` новым блоком в конце `kit/tools.py`, срез хвоста prepay в `build.py`, `test_PF_2_tools.py`) → PF-2-2 каркас (schema/4: skeleton/text/rubrics/solution/check, tickets, assessment; compose; canonical build, seed 2038, reviews) → PF-2-3 тесты (`test_P2_case/teacher/stats.py` + `p2_02_baseline.py`, I11 в `test_P1_05_kit.py`) → PF-2-4 соседи (`test_ENV08/34/55/65`, `test_P1_07/10_*`, `test_PF_00_kit.py`) и docs (PROGRESS, HANDOFF, бэклог, `migration/П2.toml`; ADR — по §11 спеки) | PF-00 (слит, `4283ce64`), PLAN-REG | 2–3 дня, ~6 коммитов |
+
+> **Спека PF-2:** `specs/P2-01.md` v1.0 (`ready`, оркестратор GLM 5.4, 2027-01-02; база `main` `4283ce64`): дословные
+> `skeleton.toml` (5 шагов D1→L1→A1→K1→K2, `tools` из семи имён, `extra_rubrics = ["rubrics/decide.md"]`), I/DATA/TASK/CRIT,
+> 21 нарратив (6 формульных блоков, 11 использованных `{{ref.*}}` — все есть в `refs.toml`), эталон-код и `check/*.py`
+> всех шагов (прогнаны на каноническом дампе сида 2038: 74 ключа реестра, все проверки зелёные), рубрики 4×4 дословно,
+> 5 «Что получилось» (проверены по правилам I9: 112–126 слов, 7 предложений, ≤4 чисел), стоп-фразы, I1–I13 + S1–S8,
+> `tickets.toml` (11 тем × 30 карточек, без цифр), `assessment.md`, волны PF-2-1…PF-2-4 с командами. Реестр — 83 ключа
+> (74 + 4 условия `[fmt]` + 5 констант); `truth_sha256` прежний `2b16333f…`. Открытые вопросы — §11 спеки (V1 вне `/4`;
+> фигура 2×2; темы билетов — редакция оркестратора; «П1» в `lectures`; Холм при m = 1; знаменатель `mde_share_rel`).
 | **PF-3 П3 оффлайн** (3 ч) | то же + шаг устойчивости (z-test means, power на данных) | PF-2 (шаблон текстов/тестов) | 3–4 дня |
 | **PF-4 П4 последовательный** (3 ч) | то же + архетип trajectory_boundary, GST-инструменты (есть в старом каркасе — перенос в tools с типизацией) | PF-2 | 3–4 дня |
 | **PF-5 П5 Байесовские** (1.5 ч; slug `p6-bayes` → `p5-bayes`) | то же + MC-инструменты; переименование slugs/кейса/ревью/тестов (PLAN-REG Р-4) | PF-2, PLAN-REG | 2–3 дня |
