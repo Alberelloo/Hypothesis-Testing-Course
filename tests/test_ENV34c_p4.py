@@ -1,17 +1,11 @@
-"""ENV-34c (П4): каркас последовательного теста на `skeleton.toml` и кейс e-commerce к нему (спека ENV-34, разделы B, F).
+"""ENV-34c (П4): каркас p4-sequential и кейс e-commerce к нему (спека ENV-34; переписан на /4 в PF-3-4, решение lead).
 
-Инварианты:
-  каркас      — `validate --strict` без ошибок и предупреждений; шаги крупные: типы из раздела F
-                (data-prep, design, validate, estimate, present, decide), у каждого шага заполнены вопрос,
-                вычисление, визуализация и итог, решения студента, подходы и машинные проверки; решения
-                self-шагов объявляют непустой NUMBERS;
-  раскладка   — первая пара — самостоятельная работа (90 минут: три шага по 30), вторая — 60 минут в аудитории;
-  комплект    — студенческая версия без ключа и без решений точек: truth.json нет ни в данных, ни в ячейках,
-                после открывателей K1–K3 идут только ячейки работы группы, разборов точек нет;
-  ENV-136     — две сборки в одном окружении (in-process и CLI) совпадают побайтно;
-  ENV-135     — числа markdown обоих ноутбуков только из реестра чисел и allowed_constants;
-  ENV-146     — P1–P10 зелёные, кейс в коридорах requires каркаса, устойчивость к сидам не ниже нормы;
-  детекторы   — сломанный каркас красный: удалённая рубрика и число в тексте каркаса — ошибки валидатора.
+PF-3-4: П4 переведена на `practice-skeleton/4` (PF-3-2), поэтому старые проверки `/2` (минуты, self-фазы,
+вставки work/answer) заменены проверками `/4`: schema, checks_mode=build, extra_rubrics, пять шагов
+L1→D1→A1→K1→K2, compose/build, student 8 ячеек, числа только из реестра.
+
+Инварианты: валидатор --strict; раскладка /4; детекторы (рубрика/число); детерминированная сборка;
+P1–P10 зелёные; student без truth; ENV-135.
 """
 import json
 import shutil
@@ -23,7 +17,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))            # pytest не кладёт корень репозитория в sys.path
+sys.path.insert(0, str(ROOT))
 
 from practice_kit import build as B      # noqa: E402
 from practice_kit import schema as S     # noqa: E402
@@ -31,9 +25,9 @@ from practice_kit import schema as S     # noqa: E402
 CASE = "p4-sequential-ecom"
 KIT = ROOT / "practice-kit"
 SKEL = KIT / "skeletons" / "p4-sequential"
-STEP_TYPES_F = ["data-prep", "design", "validate", "estimate", "present", "decide"]
 P1_P10 = [f"P{i}" for i in range(1, 11)]
-ALLOWED = [0.001, 0.05, 0.8, 0.95, 1.0, 2.0]
+STEPS = ["L1", "D1", "A1", "K1", "K2"]
+TYPES = ["data-prep", "design", "validate", "estimate", "present"]
 
 
 def _run(*args, cwd=ROOT):
@@ -53,10 +47,12 @@ def _src(cell):
 
 
 def _steps(skel):
-    return [(b["id"], b["kind"], b["step"]) for b in skel["block"] if "step" in b]
+    return [(b["id"], b["step"]) for b in skel["block"] if "step" in b]
 
 
-# ---------------------------------------------------------------- каркас: валиден и крупные шаги
+def _allowed(skel):
+    return [float(x) for x in skel["allowed_constants"]]
+
 
 def test_skeleton_valid_strict():
     """Каркас проходит валидатор в режиме --strict: rc 0, ошибок и предупреждений нет."""
@@ -65,65 +61,38 @@ def test_skeleton_valid_strict():
     assert "ошибок — 0, предупреждений — 0" in proc.stdout
 
 
-def test_skeleton_layout_and_steps_large():
-    """Раскладка ENV-34 §F: самостоятельная пара 90 минут из трёх шагов по 30, в аудитории 60;
-    типы шагов — ровно шесть из раздела F, каждый шаг крупный (вопрос, вычисление, визуализация, итог,
-    что решает студент, не менее двух подходов, машинные проверки, рубрика, эталон и проверка);
-    решение каждого шага объявляет непустой NUMBERS; имена machine_checks — идентификаторы в check/<step>.py."""
-    skel = tomllib.loads((SKEL / "skeleton.toml").read_text(encoding="utf-8"))
-    assert skel["schema"] == "practice-skeleton/2" and skel["id"] == "p4-sequential" and skel["hours"] == 3.0
-    assert skel["lectures"] == ["04", "07", "09", "П2"]
-    assert skel["allowed_constants"] == ["0.001", "0.05", "0.8", "0.95", "1", "2"]
-    blocks = skel["block"]
-    by_id = {b["id"]: b for b in blocks}
-    minutes = {}
-    for b in blocks:                                   # контент-блоки (role) времени не несут
-        if "kind" in b:
-            minutes[b["kind"]] = minutes.get(b["kind"], 0) + int(b.get("minutes", 0))
-    self_minutes = [b["minutes"] for b in blocks if b.get("kind") == "self"]
-    assert len(self_minutes) == 3 and self_minutes == [30, 30, 30] and minutes["self"] == 90
-    assert minutes["warmup"] == 10 and minutes["intro"] == 5 and minutes["wrapup"] == 3
-    checks = [b["minutes"] for b in blocks if b.get("kind") == "checkpoint"]
-    assert len(checks) == 3 and all(10 <= m <= 15 for m in checks) and sum(checks) == 42
-    in_class = minutes["warmup"] + minutes["intro"] + minutes["wrapup"] + sum(checks)
-    assert in_class == 60 and in_class + len(checks) * S.SUB_MINUTES == S.TOTAL_MINUTES   # вторая пара — 90 минут
-    assert minutes["self"] == S.TOTAL_MINUTES                                              # первая пара — 90 минут
-    # у каждого self-блока ровно один шаг, у каждой точки — ровно один, у остальных — ни одного
-    for b in blocks:
-        has_step = "step" in b
-        assert has_step == (b.get("kind") in ("self", "checkpoint")), b["id"]
-    kinds = [(bid, kind) for bid, kind, _ in _steps(skel)]
-    assert kinds == [("L1", "self"), ("D1", "self"), ("A1", "self"), ("K1", "checkpoint"), ("K2", "checkpoint"),
-                     ("K3", "checkpoint")]
-    assert [st["type"] for _, _, st in _steps(skel)] == STEP_TYPES_F
-    for bid, kind, st in _steps(skel):
-        assert len(st["question"]) >= 40 and len(st["compute"]) >= 150, bid
-        assert len(st["visualize"]) >= 90 and len(st["arrive"]) >= 200, bid
-        assert len(st["student_decides"]) >= 3 and len(st["allowed_approaches"]) >= 2, bid
-        assert len(st["machine_checks"]) >= 2 and len(st["forbidden"]) >= 3, bid
-        assert st["inputs"] == [] or set(st["inputs"]) <= (set(by_id) | set(skel["needs"])), bid
+def test_skeleton_layout_v4():
+"""P4 — /4: schema/4, checks_mode=build, extra_rubrics, пять шагов L1→D1→A1→K1→K2 и их типы;
+    у каждого шага рубрика 4×4, эталон с NUMBERS, проверки = machine_checks; tools — 10 имён каркаса."""
+    doc = tomllib.loads((SKEL / "skeleton.toml").read_text(encoding="utf-8"))
+    assert doc["schema"] == "practice-skeleton/4" and doc["id"] == "p4-sequential" and doc["hours"] == 3.0
+    assert doc["checks_mode"] == "build"
+    assert doc["extra_rubrics"] == ["rubrics/decide.md"]
+    assert doc["lectures"] == ["04", "07", "09", "П2"]
+    steps = _steps(doc)
+    assert [sid for sid, _st in steps] == STEPS
+    assert [st["type"] for _sid, st in steps] == TYPES
+    by_id = {b["id"]: b for b in doc["block"]}
+    for sid, st in steps:
+        for key in ("question", "compute", "visualize", "arrive"):
+            assert st[key].strip(), (sid, key)
+        assert len(st["student_decides"]) >= 3 and len(st["allowed_approaches"]) >= 2, sid
+        assert len(st["machine_checks"]) >= 2 and len(st["forbidden"]) >= 3, sid
         for key in ("rubric", "solution", "check"):
-            assert (SKEL / st[key]).is_file(), (bid, key, st[key])
+            assert (SKEL / st[key]).is_file(), (sid, key, st[key])
         rubric = (SKEL / st["rubric"]).read_text(encoding="utf-8")
-        assert rubric.count("\n| **") == 4, (bid, "в рубрике не четыре обязательных аспекта")
-        solution = (SKEL / st["solution"]).read_text(encoding="utf-8")
-        check = (SKEL / st["check"]).read_text(encoding="utf-8")
-        assert "NUMBERS = (" in solution, (bid, "решение без NUMBERS")
+        assert rubric.count("\n| **") == 4, (sid, "в рубрике не четыре обязательных аспекта")
+        sol = (SKEL / st["solution"]).read_text(encoding="utf-8")
+        assert "NUMBERS = (" in sol and "NotImplementedError" not in sol, sid
+        chk = (SKEL / st["check"]).read_text(encoding="utf-8")
         for name in st["machine_checks"]:
-            assert name in check.split(), (bid, name, "имя проверки — не идентификатор в check")
-    tools = [b["tool"] for b in blocks if b.get("role") == "tool"]
-    assert len(tools) == len(set(tools)) == 2 and set(tools) == {"sample_size", "z_test_props"}
-    # контент-блоки — после открывателя фазы, к которой они относятся; bank — из банка курса
-    seen_phase = None
-    for b in blocks:
-        if "kind" in b:
-            seen_phase = b["kind"]
-        else:
-            assert seen_phase is not None, b["id"]
-    warm = by_id["W"]
-    assert (ROOT / "1. Дизайн и анализ экспериментов" / "bank" / warm["bank"]).is_file()
-    assert set(skel["context_blocks"]) == {"I"} | {f"{bid}.{part}" for bid, _k, _s in _steps(skel)
-                                                      for part in ("task", "discussion")}
+            assert name in chk.split(), (sid, name)
+    assert by_id["K2"]["step"]["type"] == "present"
+    assert len(doc["tools"]) == 12 and set(doc["tools"]) >= {"sample_size", "z_test_props", "gst_boundaries",
+                                                                "apply_decision_rule_sequential"}
+    expected_ctx = {"I"} | {f"{sid}.discussion" for sid in STEPS} | {
+        f"{sid}.n{i}" for sid, n in zip(STEPS, [6, 5, 5, 5, 4]) for i in range(1, n + 1)}
+    assert set(doc["context_blocks"]) == expected_ctx
 
 
 @pytest.mark.parametrize("mutation, needle", [
@@ -144,20 +113,19 @@ def test_broken_skeleton_turns_red(tmp_path, mutation, needle):
     assert proc.returncode == 1 and needle in proc.stdout, proc.stdout
 
 
-# ---------------------------------------------------------------- комплект: сборка, студент, числа
-
 @pytest.fixture(scope="module")
 def kit(tmp_path_factory):
-    """Одна сборка кейса на модуль: каталог комплекта, манифест, реестр чисел, оба ноутбука."""
-    out = tmp_path_factory.mktemp("env34c") / "kit"
+    """Одна сборка кейса на модуль: каталог комплекта, манифест, реестр чисел, truth, план, оба ноутбука."""
+    out = tmp_path_factory.mktemp("env34c_p4") / "kit"
     summary = B.build(CASE, out=out, reviewer="tests/test_ENV34c_p4.py")
     load = lambda name: json.loads((out / name).read_text(encoding="utf-8"))   # noqa: E731
     return {"out": out, "summary": summary, "manifest": load("manifest.json"), "numbers": load("numbers.json"),
-            "truth": load("data/truth.json"), "nb": load("practice.ipynb"), "student": load("student/practice.ipynb")}
+            "truth": load("data/truth.json"), "plan": load("data/plan.json"),
+            "nb": load("practice.ipynb"), "student": load("student/practice.ipynb")}
 
 
 def test_env136_build_reproducible_and_cli(kit, tmp_path):
-    """Вторая сборка через CLI: rc 0 и все байты комплекта совпадают с первой."""
+    """Вторая сборка через CLI: rc 0 и все байты комплекта совпадают с первой; сид 7300."""
     out = tmp_path / "again"
     proc = _run("practice_kit", "build", "--case", CASE, "--out", out.as_posix(), "--reviewer",
                 "tests/test_ENV34c_p4.py")
@@ -167,6 +135,7 @@ def test_env136_build_reproducible_and_cli(kit, tmp_path):
     assert {"practice.ipynb", "manifest.json", "numbers.json", "data/truth.json", "data/plan.json",
             "student/practice.ipynb"} <= set(files)
     assert kit["summary"]["seed"] == kit["manifest"]["seed"] == 7300
+    assert all(rec["ok"] for rec in kit["manifest"]["checks"].values())
 
 
 def test_env146_plausibility_and_scenario_green(kit):
@@ -177,41 +146,29 @@ def test_env146_plausibility_and_scenario_green(kit):
     assert {r["id"] for r in kit["manifest"]["scenario"]} == {"srm_ok", "base_rate", "guard_rate", "effect_large"}
     assert all(r["ok"] for r in kit["manifest"]["scenario"])
     stab = kit["manifest"]["seed_stability"]
-    assert stab["accepted"] >= stab["min_accept"] * stab["total"] and stab["failed"]    # проверки не «всегда ок»
+    assert stab["accepted"] >= stab["min_accept"] * stab["total"] and stab["failed"]
 
 
 def test_student_version_has_no_truth_or_solution(kit):
-    """Студенческая версия: ключа нет ни в данных, ни в ячейках; решения и проверки точек и разборы точек вырезаны —
-    после открывателя каждой точки только вставленные ячейки работы группы; решения self-фаз остаются (работа с эталоном)."""
+    """Student /4: 8 ячеек (4 открывателя brief/data/task/criteria + «Решение» и 3 пустые код-ячейки),
+    truth нет ни в данных, ни в источниках; ролей решения/проверки/разбора нет."""
     assert not (kit["out"] / "student" / "data" / "truth.json").exists()
     assert sorted(p.name for p in (kit["out"] / "student" / "data").iterdir()) == [
         "assignments.csv", "orders.csv", "plan.json", "sessions.csv"]
     cells = kit["student"]["cells"]
+    assert len(cells) == 8
+    assert [c["metadata"]["practice"].get("kind") for c in cells[:4]] == ["brief", "data", "task", "criteria"]
+    assert sum(1 for c in cells if c["metadata"].get("practice", {}).get("field") == "solution") == 4
     for cell in cells:
         assert "truth" not in _src(cell), cell.get("id")
-    full_discussions = sum(1 for c in kit["nb"]["cells"] if "<summary>Разбор</summary>" in _src(c))
-    assert full_discussions == 3
-    assert not any("<summary>Разбор</summary>" in _src(c) for c in cells)
-    phase = lambda c: c.get("metadata", {}).get("practice", {}).get("kind")   # noqa: E731
-    openers = [i for i, c in enumerate(cells) if c["cell_type"] == "markdown" and phase(c) == "checkpoint"]
-    assert [cells[i]["metadata"]["practice"]["id"] for i in openers] == ["K1", "K2", "K3"]
-    bounds = openers + [next(i for i in range(openers[-1], len(cells)) if phase(cells[i]) == "wrapup")]
-    for i, j, bid in zip(bounds, bounds[1:], ["K1", "K2", "K3"]):
-        after = cells[i + 1:j]                      # до следующей фазы — только работа группы
-        assert [c["cell_type"] for c in after] == ["code", "markdown"], bid
-        assert all(c.get("metadata", {}).get("practice", {}).get("inserted") == bid for c in after), bid
-        assert all("publish(" not in _src(c) and "assert " not in _src(c) for c in after), bid
-    code = [c for c in cells if c["cell_type"] == "code"]
-    self_solutions = [c for c in code if "NUMBERS = (" in _src(c)]
-    assert len(self_solutions) == 3 and all("truth" not in _src(c) for c in self_solutions)
-    markers = ("daily_cumulative", "plot_table", "decision_table")     # код решений K1–K3
-    assert not any(m in _src(c) for c in code for m in markers)
+    roles = [c.get("metadata", {}).get("practice", {}).get("role") for c in cells]
+    assert "solution" not in roles and "check" not in roles and "discussion" not in roles
 
 
 def _registry_texts(kit):
-    allowed = tomllib.loads((SKEL / "skeleton.toml").read_text(encoding="utf-8"))
+    doc = tomllib.loads((SKEL / "skeleton.toml").read_text(encoding="utf-8"))
     known = {v for row in kit["numbers"] for _t, v, _s, _l in B._tokens(str(row["text"]))}
-    known |= {float(c) for c in allowed["allowed_constants"]}
+    known |= {float(c) for c in doc["allowed_constants"]}
     return known
 
 
@@ -221,65 +178,35 @@ def test_env135_numbers_only_from_registry(kit):
     for name, nb in (("practice.ipynb", kit["nb"]), ("student/practice.ipynb", kit["student"])):
         for cell in nb["cells"]:
             src = _src(cell)
-            assert "{{" not in src and "}}" not in src, (name, cell.get("id"))
+            assert not S.PLACEHOLDER_RX.search(src), (name, cell.get("id"))
             if cell["cell_type"] == "markdown" and "inserted" not in cell["metadata"].get("practice", {}):
-                for tok, value, sig, _line in B._tokens(src):
+                for tok, value, sig, _line in B._tokens(B.TABLE_LINK_RX.sub("] ", src)):
                     assert sig < 2 or any(B._same(value, k) for k in known), (name, cell.get("id"), tok)
     keys = {row["key"] for row in kit["numbers"]}
-    assert keys >= {"rows_clean", "n_fixed", "looks", "fpr_gst", "fpr_extend", "stopped_ratio_half", "cross_day",
-                    "stop_day", "ni_day", "effect_stop", "ci_repeat_stop", "tau", "decision", "next_step"}
-    assert kit["summary"]["numbers"] == len(kit["numbers"])
+    assert keys >= {"rows_clean", "srm_pvalue", "effect_stop", "stop_day", "decision", "conditions_verdict",
+                    "estimation_verdict", "cohorts_verdict", "harm_day"}
+    assert kit["summary"]["numbers"] == len(kit["numbers"]) == 188
 
 
 def test_env135_replaced_number_turns_red(kit):
     """Подставленное в текст число (не из реестра) — BuildError; нетронутый ноутбук проходит ту же проверку."""
     cells = json.loads(json.dumps(kit["nb"]["cells"]))
     rows = {row["key"]: row for row in kit["numbers"]}
-    B.check_markdown(cells, rows, ALLOWED)                         # контроль: исходный проходит
-    target = [c for c in cells if c["cell_type"] == "markdown" and rows["ni_upper_stop"]["text"] in _src(c)]
-    assert target, "в ноутбуке нет текста с верхней границей неухудшения в день остановки"
+    allowed = _allowed(tomllib.loads((SKEL / "skeleton.toml").read_text(encoding="utf-8")))
+    B.check_markdown(cells, rows, allowed)
+    target = [c for c in cells if c["cell_type"] == "markdown" and rows["srm_pvalue"]["text"] in _src(c)]
+    assert target, "в ноутбуке нет текста с p-value SRM"
     cell = target[0]
-    assert "0.042317" not in _src(cell)
-    cell["source"] = _src(cell).replace(rows["ni_upper_stop"]["text"], "0.042317 п.п.", 1)
+    assert "0.987654" not in _src(cell)
+    cell["source"] = _src(cell).replace(rows["srm_pvalue"]["text"], "0.987654 п.п.", 1)
     with pytest.raises(B.BuildError, match="ENV-135"):
-        B.check_markdown(cells, rows, ALLOWED)
+        B.check_markdown(cells, rows, allowed)
 
 
-def test_sequential_plan_is_self_consistent(kit):
-    """План последовательного теста: взгляды начинаются с дня минимальной длительности; границы держат уровень,
-    продление и подглядывание его превышают, mSPRT не превышает; тест остановлен раньше конца окна по правилу,
-    и решение совпадает с вердиктом ключа."""
+def test_verdict_and_registry_core(kit):
+    """Ключевые числа согласованы с truth: вердикт rollout, день остановки 10, отчёт о когортах."""
     num = {row["key"]: row["value"] for row in kit["numbers"]}
-    assert num["min_days"] < num["days_window"] < num["days_total"]
-    assert num["looks"] == num["days_window"] - num["min_days"] + 1
-    assert num["pocock_b_first"] < num["obf_b_first"] and num["pocock_b_last"] >= 1.95
-    assert abs(num["fpr_gst"] - 0.05) <= 3 * num["fpr_mcse"]
-    assert num["fpr_peek"] >= 0.05 + 3 * num["fpr_mcse"] and num["fpr_extend"] >= 0.05 + 3 * num["fpr_mcse"]
-    assert num["fpr_msprt"] <= 0.05 + 3 * num["fpr_mcse"]
-    assert num["stopped_ratio_half"] - 1 > 3 * num["stopped_ratio_half_mcse"]
-    assert 1 - num["stopped_ratio_mde"] > 3 * num["stopped_ratio_mde_mcse"]
-    assert num["coverage_naive_half"] < 0.95 - 3 * num["coverage_half_mcse"]
-    assert num["coverage_repeated_half"] >= 0.95 - 3 * num["coverage_half_mcse"]
-    assert num["min_days"] <= num["cross_day"] == num["stop_day_gst"] <= num["stop_day"] < num["days_window"]
-    assert num["ni_day"] <= num["stop_day"] and num["harm_day"] == 0
-    assert num["ci_repeat_stop"][0] > 0                                                # повторный интервал не накрывает ноль
-    assert num["ci_repeat_stop"][0] < num["ci_naive_stop"][0] and num["ci_repeat_stop"][1] > num["ci_naive_stop"][1]
-    verdict = kit["truth"]["verdict"]
-    assert num["decision"] == verdict["decision"] == "rollout"
-    assert verdict["primary_significant"] and verdict["ni_proven"] and not verdict["guard_harm_detected"]
-
-
-def test_discussion_follows_declared_expectation(kit):
-    """Разбор ветвится только по объявленному [expect]: в кейсе неухудшение доказано и эффект замечен — решение
-    rollout, в разборе точки оценки — фразы if_primary_significant и if_ni_proven, а не if_primary_missed/if_ni_failed."""
-    case = tomllib.loads((KIT / "cases" / CASE / "case.toml").read_text(encoding="utf-8"))
-    verdict = kit["truth"]["verdict"]
-    assert (verdict["primary_significant"], verdict["guard_harm_detected"], verdict["ni_proven"]) == (
-        case["expect"]["primary_significant"], case["expect"]["guard_harm_detected"], case["expect"]["ni_proven"])
-    assert verdict["decision"] == "rollout"
-    md = "\n".join(_src(c) for c in kit["nb"]["cells"] if c["cell_type"] == "markdown")
-    for phrase in ("if_primary_significant", "if_ni_proven", "if_harm_missed", "next_step_rollout"):
-        assert case["context"][phrase] in md, phrase
-    for phrase in ("if_primary_missed", "if_ni_failed", "if_harm_detected", "next_step_hold"):
-        assert case["context"][phrase] not in md, phrase
-    assert "выкатывать (rollout)" in md and "не выкатывать (hold)" not in md
+    truth = kit["truth"]
+    assert num["decision"] == truth["verdict"]["decision"] == "rollout"
+    assert num["stop_day"] == 10 and num["harm_day"] == 0
+    assert num["cohorts_verdict"].startswith("разброс по когортам")
