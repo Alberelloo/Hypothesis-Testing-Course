@@ -272,16 +272,19 @@ class _Skeleton:
             if not _str_list(tools, at_least=1, unique=True):
                 rep.error(t, "tools — для /4 обязателен: непустой список уникальных имён инструментов kit/tools.py")
             else:
-                # PF-00 §5.1 п.3: порядок определений — по последнему определению имени (у sample_size и
-                # format_number легаси- и типизированная версии; в преамбулу идёт типизированная).
+                # PF-00 §5.1 п.3: порядок определений — по действующему (последнему) определению имени (у
+                # sample_size и format_number легаси- и типизированная версии; в преамбулу идёт типизированная).
+                # PF-2-1: список tools каркаса p2-checkout идёт в порядке первых определений файла (P2-01 §4.0) —
+                # допустимы оба порядка файла: первые определения и действующие (последние).
                 names = S.tool_names()
                 _tsrc = S.TOOLS_PATH.read_text(encoding="utf-8")
                 _tseg = S.tool_segments(_tsrc)[1]
-                names = tuple(sorted(names, key=lambda n: _tsrc.find(_tseg[n])))
+                effective = tuple(sorted(names, key=lambda n: _tsrc.find(_tseg[n])))
                 for name in tools:
                     if name not in names:
                         rep.error(t, f"tools: {name!r} не определено в kit/tools.py (def/class верхнего уровня)")
-                if [n for n in names if n in tools] != list(tools):
+                if (list(tools) != [n for n in names if n in tools]
+                        and list(tools) != [n for n in effective if n in tools]):
                     rep.error(t, "tools: порядок обязан совпадать с порядком определений в kit/tools.py")
         sid = d.get("id")
         if not isinstance(sid, str) or not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", sid):

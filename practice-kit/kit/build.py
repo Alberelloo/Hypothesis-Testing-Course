@@ -64,6 +64,7 @@ DOMAIN_KEYS = frozenset(("schema", "id", "version", "title", "entities", "dgp", 
 DOMAIN_OPTIONAL = frozenset(("dgp_prepay",))   # P1-05: секция второго генератора (ecom-prepay/1)
 DGP_IDS = (DGP.DGP_ID, DGP_PREPAY.DGP_ID)
 TOOLS_P1_05_MARKER = "# ---- P1-05: инструменты сценария предоплаты"
+TOOLS_PF21_MARKER = "# ---- PF-2-1: типизированные инструменты П2"
 # P1-09 §4.3: "error" — голый DataFrame в конце ячейки → BuildError (волна 2 включила);
 # "allow" — прежний execute_result.
 P1_DF_RESULT = "error"
@@ -245,7 +246,9 @@ def _preamble_tools(ctx, tools=None):
             i_func = src.index("def sample_size")
         except ValueError:
             raise BuildError("tools.py: нет `def sample_size` — шапку преамбулы П1 не собрать")
-        return _drop_comment_lines(src[:i_func]) + "\n" + _drop_comment_lines(src[cut:])
+        end = src.find(TOOLS_PF21_MARKER)
+        tail = src[cut:end] if end != -1 else src[cut:]
+        return _drop_comment_lines(src[:i_func]) + "\n" + _drop_comment_lines(tail.rstrip("\n") + "\n")
     src = (KIT / ctx["domain"]["dgp"]["path"]).with_name("tools.py").read_text(encoding="utf-8")
     head, segments = S.tool_segments(src)
     missing = [name for name in tools if name not in segments]

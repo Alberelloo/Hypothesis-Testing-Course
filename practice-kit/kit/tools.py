@@ -454,3 +454,90 @@ def format_number(value: float | int | str, fmt: str) -> str:
         return f"{float(value):.{int(fmt[1:])}f}"
     raise ValueError(f"формат {fmt!r}: допустимы int, f<d>, p<d>, pp<d>, pct<d>, rub<d>, ci:<формат>, decision, str")
 
+# ---- PF-2-1: типизированные копии инструментов каркаса p2-checkout (в преамбуле только у кейсов на скелете p2-checkout).
+# ---- PF-2-1: типизированные инструменты П2
+# P2-01 §10.1: типизированные копии легаси-функций выше маркера P1-05; имена совпадают намеренно —
+# каркас p2-checkout (/4) собирает преамбулу из этих сегментов, легаси-каркасы /1–/3 — из легаси-блока.
+# Эквивалентность легаси-формулам — tests/test_PF_2_tools.py.
+from typing import Literal
+
+
+def _diff_props(x_a: int, n_a: int, x_b: int, n_n: int) -> tuple[float, float, float, float, float]:
+    """Доли групп, эффект (B − A), стандартные ошибки с объединением (H0) и без (для интервала)."""
+    p_a, p_b = x_a / n_a, x_b / n_n
+    pooled = (x_a + x_b) / (n_a + n_n)
+    se0 = math.sqrt(pooled * (1.0 - pooled) * (1.0 / n_a + 1.0 / n_n))
+    se1 = math.sqrt(p_a * (1.0 - p_a) / n_a + p_b * (1.0 - p_b) / n_n)
+    return p_a, p_b, p_b - p_a, se0, se1
+
+
+def z_test_props(x_a: int, n_a: int, x_b: int, n_b: int, alpha: float = 0.05,
+                 alternative: Literal["two-sided", "greater", "less"] = "two-sided"
+                 ) -> dict[str, float | tuple[float, float]]:
+    """z-тест двух долей: эффект B − A, доверительный интервал уровня 1 − alpha, z и p-value.
+
+    Статистика — разность долей, делённая на стандартную ошибку с объединённой оценкой доли при H0;
+    интервал считается по стандартной ошибке без объединения, поэтому у границы решения p-value и интервал
+    могут разойтись. Сторона альтернативы задаётся планом: "two-sided" | "greater" (рост в B) | "less".
+    """
+    p_a, p_b, effect, se0, se1 = _diff_props(x_a, n_a, x_b, n_b)
+    z = effect / se0
+    if alternative == "two-sided":
+        p_value = math.erfc(abs(z) / _SQRT2)
+        z_crit = _NORM.inv_cdf(1.0 - alpha / 2.0)
+    elif alternative == "greater":
+        p_value = 0.5 * math.erfc(z / _SQRT2)
+        z_crit = _NORM.inv_cdf(1.0 - alpha)
+    elif alternative == "less":
+        p_value = 0.5 * math.erfc(-z / _SQRT2)
+        z_crit = _NORM.inv_cdf(1.0 - alpha)
+    else:
+        raise ValueError(f"alternative = {alternative!r}: допустимы two-sided, greater, less")
+    return {"p_a": p_a, "p_b": p_b, "effect": effect, "relative": effect / p_a, "se": se1, "z": z,
+            "ci": (effect - z_crit * se1, effect + z_crit * se1), "p_value": p_value}
+
+
+def ni_test(x_a: int, n_a: int, x_b: int, n_b: int, margin: float, alpha: float = 0.05
+            ) -> dict[str, float | bool]:
+    """Проверка неухудшения по контрольной метрике: вред — рост доли в B.
+
+    Возвращает p-value одностороннего теста на вред, верхнюю границу одностороннего интервала уровня
+    1 − alpha, p-value против «вред не меньше границы» и вердикт: неухудшение доказано, если верхняя
+    граница не выше `margin`. Граница — параметр плана, её фиксируют до запуска.
+    """
+    p_a, p_b, effect, _se0, se = _diff_props(x_a, n_a, x_b, n_b)
+    z_harm = effect / se
+    p_harm = 0.5 * math.erfc(z_harm / _SQRT2)
+    upper = effect + _NORM.inv_cdf(1.0 - alpha) * se
+    p_ni = 0.5 * math.erfc((margin - effect) / se / _SQRT2)
+    return {"p_a": p_a, "p_b": p_b, "effect": effect, "se": se, "p_harm": p_harm,
+            "upper": upper, "p_ni": p_ni, "proven": bool(upper <= margin)}
+
+
+def z_test_means(mean_a: float, var_a: float, n_a: int, mean_b: float, var_b: float, n_b: int,
+                 alpha: float = 0.05) -> dict[str, float | tuple[float, float]]:
+    """Сравнение двух средних по нормальной аппроксимации (ЦПТ): разность B − A, интервал, z и p-value.
+
+    Для среднего чека это нормальная аппроксимация к критерию Уэлча: при десятках тысяч наблюдений
+    квантили t- и нормального распределений совпадают в используемой точности. Выборочные дисперсии —
+    несмещённые (ddof = 1).
+    """
+    effect = mean_b - mean_a
+    se = math.sqrt(var_a / n_a + var_b / n_b)
+    z = effect / se
+    z_crit = _NORM.inv_cdf(1.0 - alpha / 2.0)
+    return {"mean_a": mean_a, "mean_b": mean_b, "effect": effect, "relative": effect / mean_a, "se": se,
+            "z": z, "ci": (effect - z_crit * se, effect + z_crit * se),
+            "p_value": math.erfc(abs(z) / _SQRT2)}
+
+
+def apply_decision_rule(primary: dict[str, float | tuple[float, float]], ni: dict[str, float | bool],
+                        alpha: float) -> Literal["rollout", "hold"]:
+    """Правило решения из плана: код "rollout" или "hold".
+
+    Выкатываем, только если по основной метрике эффект значим (двусторонний p-value ниже alpha) и его
+    доверительный интервал лежит выше нуля, а по контрольной метрике неухудшение доказано (верхняя граница
+    одностороннего интервала не выше границы плана). Иначе — не выкатываем; причину называет отчёт.
+    """
+    primary_ok = primary["p_value"] < alpha and primary["ci"][0] > 0.0
+    return "rollout" if primary_ok and ni["proven"] else "hold"
