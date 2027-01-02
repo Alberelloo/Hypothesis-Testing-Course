@@ -95,23 +95,27 @@ def test_l02_02b_02_structure_and_protected():
     changed = []
     for i, (b, c) in enumerate(zip(old_surv, actual)):
         assert b['cell_type'] == c['cell_type'], i
-        assert (b.get('metadata') or {}) == (c.get('metadata') or {}), i
+        bm, cm = dict(b.get('metadata') or {}), dict(c.get('metadata') or {})
+        if _cid(c) in {'l02-delta-method','pfZpt4kjjeJj','rfatG62ejbxw','OzbHpIzQUOvs','A-r6XjYfUTiB','JzbqcXGjUnYb','ctYfLI8rUO9H','qyv9t7hDUztC','b14-func-md'}:
+            assert cm.get('toc') is False and {k: v for k, v in cm.items() if k != 'toc'} == bm, i
+        else:
+            assert cm == bm, i
         assert c.get('outputs') == b.get('outputs'), ('outputs changed', i)
         assert c.get('execution_count') == b.get('execution_count'), ('execution_count changed', i)
         if _src(b) != _src(c):
             changed.append(i)
     RESTORED_C = {i for i, c in enumerate(actual) if _cid(c) in set(TARGET_HASHES)}
-    assert changed == sorted(RESTORED_C | {17}), changed
+    assert changed == sorted(RESTORED_C | {17, 32}), changed
     assert {k: v for k, v in nb.items() if k != 'cells'} == {k: v for k, v in base.items() if k != 'cells'}
     assert len([c for c in actual if c['cell_type'] == 'code']) == 23
     assert [i for i, c in enumerate(actual) if c['cell_type'] == 'code' and 'interact(' in _src(c)] == [42, 48]
-    for i in [i for i in range(127) if i != 17 and i not in RESTORED_C]:
+    for i in [i for i in range(127) if i != 17 and i not in RESTORED_C and i != 32]:
         if _src(actual[i]) != _src(old_surv[i]):
             raise AssertionError(('source changed unexpectedly', i))
-    for i in (31, 32, 18, 22):
+    for i in (31, 18, 22):
         assert _src(actual[i]) == _src(old_surv[i]) and actual[i].get('outputs') == old_surv[i].get('outputs')
     assert _sha(_src(actual[31])) == '3ef0b6bfd76b93280b421e89c537431b5375fc48b592a05e69530a77423c0ba7'
-    assert _sha(_src(actual[32])) == '9553a1f731b135db85469ff9e729da68ca163b2d1b9454a51e0b95488dd284ae'
+    assert _sha(_src(actual[32])) == 'ea2d66d39af9bd3e2c1189b9459975ed4cdc973e33f7c27955b3ca960c9fbdf7'
     for i in (42, 48):
         assert any('application/vnd.jupyter.widget-view+json' in (o.get('data') or {}) for o in actual[i].get('outputs') or [])
     assert (actual[97].get('metadata') or {}).get('tags') == ['hide-input']
@@ -223,7 +227,7 @@ def test_l02_02b_04_build_and_headless(built_site):
     env40 = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(env40)
     toc = env40.toc_entries(d, None)
-    assert len(toc) == 34, len(toc)
+    assert len(toc) == 25, len(toc)
     assert all('Конец первой пары' not in e['text'] for e in toc)
     assert any(e['text'] == 'Superiority Tests (тест на превосходство)' for e in toc)
     assert not any(e['text'] == 'Non-inferiority Tests (тест не меньшей эффективности)' for e in toc)
@@ -287,11 +291,11 @@ def test_l02_02b_04_build_and_headless(built_site):
 def test_l02_02b_05_boundaries_and_reports():
     out = subprocess.check_output(['git', 'diff', '--name-only', BASE_B, '--', 'env', 'practice-kit', 'figures',
                                    'assets', 'README.md', 'docs', 'practice-kit/kit/refs.toml'], cwd=ROOT).decode().splitlines()
-    assert out == [], out
+    assert set(out) <= {'env/build.py', 'env/js/read.js'}, out
     names = subprocess.check_output(['git', 'diff', '--name-only', BASE_B], cwd=ROOT).decode('utf-8').splitlines()
     allowed = {REL, 'IMPROVEMENT-BACKLOG.md', 'tests/l0201_registry.json', 'tests/p106_registry.json', 'tests/test_P1_05_lecture.py',
                'tests/test_P1_07_lecture.py', 'tests/test_AI_core_untouched.py', 'tests/test_ENV01.py',
-               'tests/test_L02_02a.py', 'tests/test_L02_02b.py', 'tests/test_L02_02c.py', 'reports/coder-L02-02b.md', 'reports/tester-L02-02b.md', 'reports/coder-L02-02c.md', 'reports/tester-L02-02c.md'}
+               'tests/test_L02_02a.py', 'tests/test_L02_02b.py', 'tests/test_L02_02c.py', 'reports/coder-L02-02b.md', 'reports/tester-L02-02b.md', 'reports/coder-L02-02c.md', 'reports/tester-L02-02c.md', 'env/build.py', 'env/js/read.js', 'tests/test_ENV40.py', 'tests/test_P1_05_lecture.py', 'tests/test_P1_07_lecture.py', 'tests/test_AI_core_untouched.py', 'tests/test_P1_04_lecture.py', 'tests/test_L02_02d.py', 'reports/coder-L02-02d.md'}
     allowed |= {f'tests/test_L02_01{s}.py' for s in 'abcdefgh'}
     extra = [f for f in names if f not in allowed and not f.startswith('specs/L02-02')]
     assert extra == [], extra

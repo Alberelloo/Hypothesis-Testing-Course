@@ -21,7 +21,7 @@ NB = ROOT / REL
 CID = "l02-delta-method"
 ANCHOR = "gM_Ap0KwRdda"
 BASE = "9b1b2d99"
-SHA256_BLOCK = "9553a1f731b135db85469ff9e729da68ca163b2d1b9454a51e0b95488dd284ae"   # состояние P1-07-0
+SHA256_BLOCK = "ea2d66d39af9bd3e2c1189b9459975ed4cdc973e33f7c27955b3ca960c9fbdf7"   # состояние P1-07-0
 SHA256_55 = "3ef0b6bfd76b93280b421e89c537431b5375fc48b592a05e69530a77423c0ba7"
 FORBIDDEN = ("линеаризац", "позже", "практик", "занятие 05")
 
@@ -34,7 +34,6 @@ SECTIONS = (
     "#### Сквозной пример: отношение двух средних — шаги 1–4",
     "#### Эффект между группами",
     "#### Таблица «Когда какой метод»",
-    "#### Где ошибаются",
     "**Когда дельта-метод работает плохо:**",
     "#### Условия применимости и проверка",
     "**Рецепт.**",
@@ -73,7 +72,7 @@ def test_i1_block_structure_12_sections_and_8_rows():
     nb, cell, ids = _block()
     assert ids.index(CID) == ids.index(ANCHOR) + 1
     assert cell["cell_type"] == "markdown"
-    assert cell.get("id") == CID and (cell.get("metadata") or {}) == {"id": CID}
+    assert cell.get("id") == CID and (cell.get("metadata") or {}) == {"id": CID, "toc": False}  # L02-02d: metadata.toc=false
     assert set(cell) == {"cell_type", "id", "metadata", "source"}
     assert hashlib.sha256(_src(cell).encode("utf-8")).hexdigest() == SHA256_BLOCK
     assert nb["nbformat"] == 4
@@ -129,7 +128,7 @@ def test_i1_block_structure_12_sections_and_8_rows():
                    r"\widehat{\mathrm{Var}}(\hat r)=\frac{1}{n}\Big[\frac{s_X^2}{\bar Y^2}",
                    r"\widehat{\mathrm{Var}}(\hat u)", r"h(r_c, r_t) = r_t/r_c",
                    "отношение средних", "а не среднее индивидуальных отношений",
-                   r"1+(\bar m-1)\rho", r"\mu_Y>0", "бутстрепу по пользователям", "симуляция — проверка, не доказательство",
+                   r"\mu_Y>0", "бутстрепу по пользователям", "симуляция — проверка, не доказательство",
                    "Применяем дельта-метод"):
         assert needle in src, needle
     # слово «бутстрап» (эталон 49) → «бутстреп», как в остальной лекции
@@ -174,7 +173,12 @@ def test_i3_cell55_and_other_cells_equal_base():
     # изменены только source двух ячеек (metadata/id/тип — как на базе)
     for i in (17, 32):
         for k in set(cells[i]) | set(b_cells[i]):
-            if k != "source":
+            if k == "source":
+                continue
+            if i == 32 and k == "metadata":
+                bm, cm = dict(b_cells[i].get('metadata') or {}), dict(cells[i].get('metadata') or {})
+                assert cm.get('toc') is False and {k2: v for k2, v in cm.items() if k2 != 'toc'} == bm, (i, k)
+            else:
                 assert cells[i].get(k) == b_cells[i].get(k), (i, k)
         assert cells[i]["cell_type"] == b_cells[i]["cell_type"] == "markdown"
     # якорь 31 (бывшая ячейка 55) не менялся с P1-05-7a; блок 32 — состояние P1-07-0

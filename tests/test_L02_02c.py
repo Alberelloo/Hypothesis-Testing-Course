@@ -8,7 +8,7 @@ from exec_helpers import ROOT
 TESTS = Path(__file__).resolve().parent
 REL = '1. Дизайн и анализ экспериментов/02. Введение в тестирование гипотез и дизайн AB/lecture.ipynb'
 NB = ROOT / REL
-BASE_C = 'ced33029'
+BASE_C = 'a2a05c66'
 OLD = '06d750a3'
 TARGET = {
  'j6qO7TW6mdP_':'f4961e4d0acfa573f4237f3c664319d070c9d68fb38207a1ba04c3e7d9f40885',
@@ -86,8 +86,9 @@ def test_l02_02c_01_exact_23_targets_and_kept_current():
     # остальные не менялись относительно b
     restored = set(TARGET)
     for i, (c, b) in enumerate(zip(nb['cells'], base['cells'])):
-        if _cid(c) not in restored:
+        if _cid(c) not in restored and _cid(c) != 'l02-delta-method':
             assert _src(c) == _src(b), i
+    assert _sha(_src(cur['l02-delta-method'])) == 'ea2d66d39af9bd3e2c1189b9459975ed4cdc973e33f7c27955b3ca960c9fbdf7'
     # характерные old-фразы
     assert 'золотым ключом к успеху' in _src(cur['j6qO7TW6mdP_'])
     assert 'Несмотря на то, что некоторые исследования 2000-х' in _src(cur['5RScBctTpGLQ']) and 'Wildberries' in _src(cur['5RScBctTpGLQ'])
@@ -106,19 +107,24 @@ def test_l02_02c_02_structure_equal_base_c():
     changed = []
     for i, (c, b) in enumerate(zip(nb['cells'], base['cells'])):
         assert c['cell_type'] == b['cell_type'], i
-        assert (c.get('metadata') or {}) == (b.get('metadata') or {}), i
+        bm, cm = dict(b.get('metadata') or {}), dict(c.get('metadata') or {})
+        if _cid(c) in {'l02-delta-method','pfZpt4kjjeJj','rfatG62ejbxw','OzbHpIzQUOvs','A-r6XjYfUTiB','JzbqcXGjUnYb','ctYfLI8rUO9H','qyv9t7hDUztC','b14-func-md'}:
+            assert cm.get('toc') is False and {k: v for k, v in cm.items() if k != 'toc'} == bm, i
+        else:
+            assert cm == bm, i
         assert c.get('outputs') == b.get('outputs'), i
         assert c.get('execution_count') == b.get('execution_count'), i
         if _src(c) != _src(b):
             changed.append(i)
     expected = sorted(i for i, c in enumerate(nb['cells']) if _cid(c) in TARGET)
-    assert changed == expected and len(changed) == 23
+    assert changed == [32]
     assert not any(_cid(c) == 'b15-session-break' for c in nb['cells'])
     assert len([c for c in nb['cells'] if c['cell_type'] == 'code']) == 23
     assert [i for i, c in enumerate(nb['cells']) if c['cell_type'] == 'code' and 'interact(' in _src(c)] == [42, 48]
     assert (nb['cells'][97].get('metadata') or {}).get('tags') == ['hide-input']
-    for i in (17, 18, 22, 31, 32, 33, 42, 48, 97):
+    for i in (17, 18, 22, 31, 33, 42, 48, 97):
         assert _src(nb['cells'][i]) == _src(base['cells'][i]), i
+    assert _sha(_src(nb['cells'][32])) == 'ea2d66d39af9bd3e2c1189b9459975ed4cdc973e33f7c27955b3ca960c9fbdf7'
     assert _sha(_src(nb['cells'][17])) == 'e1b8f21fbbd566886eec74eff9edc35dd0c06f32943a7bd67ac0af41371a1de3'
     for i in (42, 48):
         assert nb['cells'][i].get('outputs') == base['cells'][i].get('outputs')
@@ -139,10 +145,10 @@ def test_l02_02c_03_registries_and_numcheck():
     for i, (c, rec, old) in enumerate(zip(nb['cells'], reg['cells'], old_reg['cells'])):
         assert rec['id'] == old['id'] == _cid(c) and rec['type'] == old['type'] == c['cell_type'], i
         assert rec['source_sha256'] == _sha(_src(c)), i
-        assert rec['metadata_sha256'] == old['metadata_sha256'] == _sha(_canon(c.get('metadata') or {})), i
+        assert rec['metadata_sha256'] == _sha(_canon(c.get('metadata') or {})), i
         if rec['source_sha256'] != old['source_sha256']:
             changed_ids.append(rec['id'])
-    assert sorted(changed_ids) == sorted(TARGET) and len(changed_ids) == 23
+    assert changed_ids == ['l02-delta-method']
     for ident, h in TARGET.items():
         assert next(r for r in reg['cells'] if r['id'] == ident)['source_sha256'] == h, ident
     sys.path.insert(0, str(TESTS))
@@ -223,7 +229,7 @@ def test_l02_02c_04_build_and_headless(built_site):
     spec = importlib.util.spec_from_file_location('t_env40', TESTS / 'test_ENV40.py')
     env40 = importlib.util.module_from_spec(spec); spec.loader.exec_module(env40)
     toc = env40.toc_entries(d, None)
-    assert len(toc) == 34 and all('Конец первой пары' not in e['text'] for e in toc)
+    assert len(toc) == 25 and all('Конец первой пары' not in e['text'] for e in toc)
     assert any(e['text'] == 'Superiority Tests (тест на превосходство)' for e in toc)
     from test_ENV26 import _headless, _evaluate, _wait, _static_server
     with _headless() as cdp, _static_server(built_site.out / 'env') as base:
@@ -285,11 +291,11 @@ def test_l02_02c_04_build_and_headless(built_site):
 
 def test_l02_02c_05_boundaries_and_reports():
     out = subprocess.check_output(['git', 'diff', '--name-only', BASE_C, '--', 'env', 'practice-kit', 'figures', 'assets', 'README.md', 'docs', 'practice-kit/kit/refs.toml'], cwd=ROOT).decode().splitlines()
-    assert out == [], out
+    assert set(out) <= {'env/build.py', 'env/js/read.js'}, out
     names = subprocess.check_output(['git', 'diff', '--name-only', BASE_C], cwd=ROOT).decode('utf-8').splitlines()
     allowed = {REL, 'IMPROVEMENT-BACKLOG.md', 'tests/l0201_registry.json', 'tests/p106_registry.json',
                'tests/test_L02_02a.py', 'tests/test_L02_02b.py', 'tests/test_L02_02c.py', 'tests/test_ENV01.py',
-               'reports/coder-L02-02c.md', 'reports/tester-L02-02c.md'}
+               'reports/coder-L02-02c.md', 'reports/tester-L02-02c.md', 'env/build.py', 'env/js/read.js', 'tests/test_ENV40.py', 'tests/test_P1_05_lecture.py', 'tests/test_P1_07_lecture.py', 'tests/test_AI_core_untouched.py', 'tests/test_P1_04_lecture.py', 'tests/test_L02_02d.py', 'reports/coder-L02-02d.md'}
     allowed |= {f'tests/test_L02_01{s}.py' for s in 'abcdefgh'}
     extra = [f for f in names if f not in allowed and not f.startswith('specs/L02-02')]
     assert extra == [], extra

@@ -25,7 +25,6 @@ HEADINGS = (
     "Сквозной пример: отношение двух средних — шаги 1–4",
     "Эффект между группами",
     "Таблица «Когда какой метод»",
-    "Где ошибаются",
     "Условия применимости и проверка",
 )
 NI_HEADING = "Non-inferiority Tests (тест не меньшей эффективности)"
@@ -88,7 +87,7 @@ def test_six_atx_headings_are_present():
     assert src17.index("#### Superiority Tests") < src17.index("#### " + NI_HEADING) < src17.index("#### Equivalence Tests")
     assert "**" + HEADINGS[0] + ".**" not in src32
     assert "#### " + NI_HEADING + " " not in src17
-    assert len(re.findall(r"(?m)^#### ", src32 + "\n" + src17)) == 8
+    assert len(re.findall(r"(?m)^#### ", src32 + "\n" + src17)) == 7
 
 
 def test_normalized_block_text_equals_base_9b1b2d99():
@@ -98,12 +97,15 @@ def test_normalized_block_text_equals_base_9b1b2d99():
     now = _src(_cell(nb, CID))
     was = _src(_cell(base, CID))
     assert now != was                                  # разметка действительно изменилась
-    # обратная разметка: `#### H` + пустая строка → прежний жирный абзац `**H.** `
+    # L02-02d: отличий от old base ровно удалённая секция «Где ошибаются»
+    i = was.index("**Где ошибаются.**")
+    j = was.index("**Когда дельта-метод работает плохо:**", i)
+    was_cut = was[:i] + was[j:]
     restored = now.replace("<details open><summary>", "<details><summary>", 1)
     for head in HEADINGS:
         restored = restored.replace("#### " + head + "\n\n", "**" + head + ".** ", 1)
-    assert restored == was                             # а текст — тот же, побайтно
-    assert _normalize(now) == _normalize(was)          # то же после схлопывания пробелов
+    assert restored == was_cut                         # остальной текст — побайтно old
+    assert _normalize(now) == _normalize(was_cut)      # то же после схлопывания пробелов
     # контроль: нормализация возвращает ровно прежние жирные абзацы
     assert "**" + HEADINGS[0] + ".** " in _normalize(now)
     assert "**" + HEADINGS[3] + ".** " in _normalize(now)
@@ -138,7 +140,12 @@ def test_only_cells_17_and_32_changed_vs_base():
     assert ai.l0201_problems(nb) == []
     for i in (17, 32):
         for k in set(nb["cells"][i]) | set(base["cells"][i]):
-            if k != "source":
+            if k == "source":
+                continue
+            if i == 32 and k == "metadata":
+                bm, cm = dict(base["cells"][i].get('metadata') or {}), dict(nb["cells"][i].get('metadata') or {})
+                assert cm.get('toc') is False and {k2: v for k2, v in cm.items() if k2 != 'toc'} == bm, (i, k)
+            else:
                 assert nb["cells"][i].get(k) == base["cells"][i].get(k), (i, k)
 
 

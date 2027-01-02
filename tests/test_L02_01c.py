@@ -65,32 +65,37 @@ def _atx(text):
 
 def test_l02_01c_01_structure_and_protected():
     nb = _nb()
-    base = json.loads(subprocess.check_output(['git', 'show', 'ced33029:' + REL], cwd=ROOT).decode('utf-8'))
+    base = json.loads(subprocess.check_output(['git', 'show', 'a2a05c66:' + REL], cwd=ROOT).decode('utf-8'))
     actual, old = nb['cells'], base['cells']
     assert len(actual) == len(old) == 127
     assert [_cid(c) for c in actual] == [_cid(c) for c in old]
     assert {k: v for k, v in nb.items() if k != 'cells'} == {k: v for k, v in base.items() if k != 'cells'}
     changed = []
+    TOC_FALSE = {'l02-delta-method','pfZpt4kjjeJj','rfatG62ejbxw','OzbHpIzQUOvs','A-r6XjYfUTiB','JzbqcXGjUnYb','ctYfLI8rUO9H','qyv9t7hDUztC','b14-func-md'}
     for i, (b, c) in enumerate(zip(old, actual)):
         assert b['cell_type'] == c['cell_type'], i
-        assert (b.get('metadata') or {}) == (c.get('metadata') or {}), i
+        bm, cm = dict(b.get('metadata') or {}), dict(c.get('metadata') or {})
+        if _cid(c) in TOC_FALSE:
+            assert cm.get('toc') is False and {k: v for k, v in cm.items() if k != 'toc'} == bm, i
+        else:
+            assert cm == bm, i
         assert c.get('outputs') == b.get('outputs'), ('outputs changed', i)
         assert c.get('execution_count') == b.get('execution_count'), ('execution_count changed', i)
         if _src(b) != _src(c):
             changed.append(i)
-    assert changed == TARGET_C_INDICES, (changed, TARGET_C_INDICES)
+    assert changed == [32] and _sha(_src(actual[32])) == 'ea2d66d39af9bd3e2c1189b9459975ed4cdc973e33f7c27955b3ca960c9fbdf7', changed
     assert _sha(_src(actual[17])) == 'e1b8f21fbbd566886eec74eff9edc35dd0c06f32943a7bd67ac0af41371a1de3'
     assert not any(_cid(c) == 'b15-session-break' for c in actual)
     assert len([c for c in actual if c['cell_type'] == 'code']) == 23
     assert [i for i, c in enumerate(actual) if c['cell_type'] == 'code' and 'interact(' in _src(c)] == [42, 48]
     assert (actual[97].get('metadata') or {}).get('tags') == ['hide-input']
-    for i in (18, 22, 31, 32):
+    for i in (18, 22, 31):
         assert _src(actual[i]) == _src(old[i]), i
     for i in (42, 48):
         assert _src(actual[i]) == _src(old[i]) and actual[i].get('outputs') == old[i].get('outputs')
         assert any('application/vnd.jupyter.widget-view+json' in (o.get('data') or {}) for o in actual[i].get('outputs') or [])
     assert _sha(_src(actual[31])) == '3ef0b6bfd76b93280b421e89c537431b5375fc48b592a05e69530a77423c0ba7'
-    assert _sha(_src(actual[32])) == '9553a1f731b135db85469ff9e729da68ca163b2d1b9454a51e0b95488dd284ae'
+    assert _sha(_src(actual[32])) == 'ea2d66d39af9bd3e2c1189b9459975ed4cdc973e33f7c27955b3ca960c9fbdf7'
     assert _atx(_src(actual[33])) == ['Матрица ошибок (Confusion matrix), ошибки 1 и 2 рода']
     import tomllib
     refs = tomllib.loads((ROOT / 'practice-kit/kit/refs.toml').read_text(encoding='utf-8'))['refs']
@@ -115,8 +120,9 @@ def test_l02_01c_02_texts_restored_c():
     restored_ids = set(TARGET_C)
     for i, (c, b) in enumerate(zip(nb['cells'], base['cells'])):
         ident = _cid(c)
-        if ident not in restored_ids:
+        if ident not in restored_ids and ident != 'l02-delta-method':
             assert _src(c) == _src(b), i
+    assert _sha(_src(cur['l02-delta-method'])) == 'ea2d66d39af9bd3e2c1189b9459975ed4cdc973e33f7c27955b3ca960c9fbdf7'
     s10 = _src(cur['7F9zZYycm_wV'])
     assert 'воздействия' in s10 and 'лечения' not in s10
     for bad in ('лечения', 'холестерин', 'пациент', 'лекарств', 'болезн'):
@@ -215,7 +221,7 @@ def test_l02_01c_04_build_and_headless(built_site):
     env40 = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(env40)
     toc = env40.toc_entries(d, None)
-    assert len(toc) == 34, len(toc)
+    assert len(toc) == 25, len(toc)
     assert all('Конец первой пары' not in e['text'] for e in toc)
     assert any(e['text'] == 'Superiority Tests (тест на превосходство)' for e in toc)
     assert not any(e['text'] == 'Non-inferiority Tests (тест не меньшей эффективности)' for e in toc)
@@ -282,7 +288,7 @@ def test_l02_01c_05_boundaries_and_reports():
                                                                       'README.md'], cwd=ROOT).decode().splitlines()
     # PLAN-REG-2/3 в main после интеграции L02-01z законно изменил эти два не-L02 файла;
     # иных изменений в защищаемых зонах быть не должно (L02-01z, приёмка 2027-01-02).
-    assert set(out) <= {'env/schema_convert.py', 'practice-kit/kit/export.py'}, out
+    assert set(out) <= {'env/schema_convert.py', 'practice-kit/kit/export.py', 'env/build.py', 'env/js/read.js', 'tests/test_P1_04_lecture.py'}, out
     touched = subprocess.check_output(['git', 'diff', '--name-only', MAIN_HTC, '--',
                                        '1. Дизайн и анализ экспериментов'], cwd=ROOT).decode().splitlines()
     # PLAN-REG-2/3 в main также законно изменил bank-документы; лекция 02 — единственная

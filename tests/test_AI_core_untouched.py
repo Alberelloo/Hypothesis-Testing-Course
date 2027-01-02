@@ -52,7 +52,7 @@ P107_TASK = "P1-07-0"
 P107_BASE = "9b1b2d990f52f86a0110276706f5ea1aa3ec14c6"
 P107_CELLS = {
     ("02", "PsZii5EdGQID"): "e1b8f21fbbd566886eec74eff9edc35dd0c06f32943a7bd67ac0af41371a1de3",
-    ("02", "l02-delta-method"): "9553a1f731b135db85469ff9e729da68ca163b2d1b9454a51e0b95488dd284ae",
+    ("02", "l02-delta-method"): "ea2d66d39af9bd3e2c1189b9459975ed4cdc973e33f7c27955b3ca960c9fbdf7",
 }
 
 # L01-04 (specs/L01-04.md §6.E.5): зарегистрированный слой l01 — все 71 ячейка финального ноутбука

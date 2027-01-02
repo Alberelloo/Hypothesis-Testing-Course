@@ -179,6 +179,8 @@ function buildToc(data) {
     const cell = data.cells[i];
     if (cell.role === 'notes' || cell.role === 'skip') continue;
     if (cell.type !== 'markdown') continue;
+    // L02-02d: metadata.toc=false — ячейка остаётся в теле/якорях, но не даёт пункт оглавления.
+    if (cell.toc === false) continue;
     // ENV-08b: заголовки скрытого решения практики не попадают в оглавление — по ним нет ни подсказок,
     // ни мёртвых якорей.
     if (practice && practiceSolutionCell(cell)) continue;
