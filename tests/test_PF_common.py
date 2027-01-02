@@ -106,6 +106,17 @@ PF: dict[str, Expect] = {
         student_sha="0b44d58695bbf6d8ed44c91644f2221f73e663c2820d429b1815643ea0d074c8",
         truth_sha="2b16333f9c401d65e025f19cfeef54a0a4beca33cb1fe9d1c8133fa7c63138f5",
         figure_count=1, html_tables=15, baseline="tests/p2_02_baseline.py"),   # 15 <table в nbconvert-HTML; display_data html-таблиц 9
+    "p3-offline-ecom": Expect(
+        case="p3-offline-ecom",
+        steps=("L1", "D1", "A1", "K1", "K2"),
+        step_types=("data-prep", "design", "validate", "estimate", "present"),
+        tools=("sample_size", "_diff_props", "z_test_props", "ni_test", "z_test_means",
+               "apply_decision_rule", "format_number", "power_at_volume", "psi_balance",
+               "apply_decision_rule_payback"),
+        extra_rubrics=("rubrics/decide.md",), numbers_count=133,
+        student_sha="fc09f47f007cb4ff26b4247ac7bedcd6670a635bb32c369ee7b2e6cc718960b2",
+        truth_sha="6d07356f5a6651d7ceb92de050ad91f300bebbd7f5e9f1691e0448faa6b661ef",
+        figure_count=1, html_tables=28, baseline="tests/p3_02_baseline.py"),   # 28 <table в HTML; display_data таблиц 22
 }
 CASES = sorted(PF)
 

@@ -2,6 +2,6 @@
   "schema": "practice-review/1",
   "case": "p3-offline-ecom",
   "version": 1,
-  "reviewer": "AI-ревьюер (glm-5.4), ENV-54: PASS с замечаниями — сборка воспроизводима в Docker, ключ не утёк, проверки работают; числа без вывода и прочие замечания перечислены в reports/review-practices.md",
-  "notebook_sha256": "89d4bfc41d618321f83beffbfc633b91b33b976eea917af9d14292fe249f0476"
+  "reviewer": "AI-ревьюер (glm-5.4), ENV-54: PASS с замечаниями — сборка воспроизводима в Docker, ключ не утёк, проверки работают; числа без вывода и прочие замечания перечислены в reports/review-practices.md; PF-3-2: каркас p3-offline /4 — пять шагов L1→D1→A1→K1→K2, тексты, canonical seed 3412",
+  "notebook_sha256": "ccf7c868db624a9f6eb7879e85e0ae943c0d4e471911d6dd8d26d63f5af8834f"
 }

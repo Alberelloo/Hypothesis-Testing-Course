@@ -1,142 +1,161 @@
-"""Эталон шага D1 «Дизайн пилота: объём, мощность инъекцией и бюджет» — каркас p3-offline, тип шага design.
+"""Эталон шага D1 «План пилота на своём логе: объём, недели и порог окупаемости» — каркас p3-offline, тип design.
 
-КОНТРАКТ (ENV-34a): реализация (ENV-34c) написана поверх данных генератора домена и инструментов каркаса
-и исполняется на стадии `code` — код считает, в тексты уходят только ключи из NUMBERS.
-
-Входы: параметры плана data/plan.json; исходы пользователей из шага L1.
-Артефакт: таблица дизайна, таблица мощности, таблица разброса на истории.
-Инструменты: sample_size.
-Проверки: check/D1.py — n_fixed_matches_tool, design_budget_ok, power_injection_ok,
-power_bought_by_units, sd_history_consistent.
+Входы: план data/plan.json (метрики, параметры дизайна, порог окупаемости, правило решения); история — исходы
+группы A из таблицы «пользователь × группа» (L1).
+Артефакт: таблица плана, таблица объёма и бюджета, таблица мощности (формула и инъекция эффекта на истории),
+таблица разброса оценки при пересплите истории.
+Части `# %%` — ячейки teacher-ноутбука; проверки — check/D1.py (исполняются на сборке).
 """
+import json
+import math
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+plan = json.loads(Path("data/plan.json").read_text(encoding="utf-8"))
+alpha = float(plan["alpha"])
+power = float(plan["power"])
+ni_margin = float(plan["ni_margin"])
+srm_threshold = float(plan["srm_threshold"])
+p_base = float(plan["p_base"])
+breakeven = float(plan["mde_abs"])       # порог окупаемости плана = MDE: эффект ниже него запуск не оправдывает
+share_b = float(plan["share_b"])
+users_per_day = float(plan["users_per_day"])
+DAYS_PER_WEEK = 7
+INJECT_REPEATS = 800                     # повторов инъекции: MCSE мощности около 0.015 при мощности около 0.8
+SEED_INJECT = 2027
+SEED_SPLIT = 2024
+
+# %% Таблица плана
+
 NUMBERS = (
-    "n_fixed",
-    "n_fixed_a",
-    "n_fixed_b",
-    "n_design",
-    "n_design_a",
-    "n_design_b",
-    "n_half",
-    "days_needed",
-    "weeks_design",
-    "days_pool",
-    "n_pool",
-    "breakeven",
-    "inject_repeats",
-    "power_injection",
-    "power_mcse",
-    "power_half",
-    "power_half_mcse",
-    "sd_repeats",
-    "sd_aa",
-    "sd_aa_mcse",
-    "se_theory",
+    "p_base", "breakeven", "breakeven_rel", "share_b", "n_plan", "n_a_plan", "n_b_plan", "days_needed",
+    "weeks_design", "days_pool", "n_pool", "budget_ok", "users_per_day", "n_half", "p_history", "inject_repeats", "power_formula",
+    "power_injection", "power_mcse", "power_half_formula", "power_half", "power_half_mcse", "power_verdict",
+    "sd_repeats", "sd_split", "sd_split_mcse", "se_theory", "sd_ratio",
 )
 
-mde_abs = float(plan["mde_abs"])
-alpha = float(plan["alpha"])
-power_plan = float(plan["power"])
-per_day = int(plan["users_per_day"])
-days_pool = publish("days_pool", int(plan["days"]), "int")
-n_pool = publish("n_pool", len(users), "int")
-breakeven = publish("breakeven", mde_abs, "pp2")
+roles = {m["role"]: m["name"] for m in plan["metrics"]}
+plan_table = pd.DataFrame([
+    {"пункт плана": "гипотеза и сторона теста", "значение": f"`{roles['primary']}` в группе B выше; тест двусторонний"},
+    {"пункт плана": "роли метрик", "значение": (f"основная — `{roles['primary']}`; контрольная — `{roles['guard']}`; "
+                                                 f"вторичная — `{roles['secondary']}`")},
+    {"пункт плана": "уровень значимости", "значение": format_number(alpha, "f2")},
+    {"пункт плана": "мощность", "значение": format_number(power, "f2")},
+    {"пункт плана": "порог окупаемости (MDE плана)", "значение": format_number(breakeven, "pp2") + " абсолютно"},
+    {"пункт плана": "граница неухудшения", "значение": format_number(ni_margin, "pp3")},
+    {"пункт плана": "порог проверки сплита", "значение": format_number(srm_threshold, "p3")},
+    {"пункт плана": "доля группы B", "значение": format_number(share_b, "pct1")},
+    {"пункт плана": "правило решения", "значение": plan["decision_rule"]},
+])
+display(plan_table)
 
-# Фиксированный тест — точка отсчёта: инструмент каркаса, деление по сплиту с округлением вверх
-n_fixed = publish("n_fixed", int(sample_size(plan["p_base"], mde_abs, share_b, alpha, power_plan)), "int")
-n_fixed_b = math.ceil(n_fixed * share_b)
-n_fixed_a = publish("n_fixed_a", n_fixed - n_fixed_b, "int")
-n_fixed_b = publish("n_fixed_b", n_fixed_b, "int")
+# %% Объём по инструменту, полные недели и бюджет против пула
 
-# Выбранный дизайн: тот же объём, дни и недели при дневном потоке, бюджет против пула
-n_design = publish("n_design", n_fixed, "int")
-n_design_a = publish("n_design_a", n_fixed_a, "int")
-n_design_b = publish("n_design_b", n_fixed_b, "int")
-days_needed = publish("days_needed", math.ceil(n_fixed / per_day), "int")
-weeks_design = publish("weeks_design", math.ceil(days_needed / 7), "int")
-n_half = publish("n_half", n_design // 2, "int")
+p_base = publish("p_base", p_base, "pct2", kind="condition")
+breakeven = publish("breakeven", breakeven, "pp2", kind="condition")
+breakeven_rel = publish("breakeven_rel", breakeven / p_base, "pct1")
+share_b = publish("share_b", share_b, "pct1", kind="condition")
+n_plan = publish("n_plan", sample_size(p_base, breakeven, share_b, alpha, power), "int")
+n_b_plan = math.ceil(n_plan * share_b)
+n_a_plan = publish("n_a_plan", n_plan - n_b_plan, "int")
+n_b_plan = publish("n_b_plan", n_b_plan, "int")
+days_needed = publish("days_needed", math.ceil(n_plan / users_per_day), "int")
+weeks_design = publish("weeks_design", math.ceil(days_needed / DAYS_PER_WEEK), "int")
+days_pool = publish("days_pool", int(plan["days"]), "int", kind="condition")
+n_pool = publish("n_pool", n_users, "int")
+budget_ok = publish("budget_ok", "хватает" if weeks_design * DAYS_PER_WEEK <= days_pool else "не хватает", "str")
+users_per_day = publish("users_per_day", users_per_day, "f0", kind="condition")
 
-y_all = users["order"].to_numpy().astype(float)
-n_history = len(y_all)
-p_hat = float(y_all.mean())
-z_crit = float(NormalDist().inv_cdf(1.0 - alpha / 2.0))
+volume_table = pd.DataFrame([
+    {"объём": "фиксированный тест при пороге окупаемости", "пользователей": n_plan, "A": n_a_plan, "B": n_b_plan,
+     "дней потока": days_needed, "полных недель": weeks_design},
+    {"объём": "записанный лог", "пользователей": n_pool, "A": n_a, "B": n_b, "дней потока": days_observed,
+     "полных недель": weeks_total},
+])
+display(volume_table)
+
+# %% Мощность при пороге окупаемости: формула и инъекция эффекта на истории
+
+history = user_level.loc[user_level["group"] == "A", "order"].to_numpy(dtype=float)   # исходы контроля — история
+p_history = float(history.mean())
+n_half = publish("n_half", n_plan // 2, "int")
+p_history = publish("p_history", p_history, "pct2")
+inject_repeats = publish("inject_repeats", INJECT_REPEATS, "int")
+power_formula = publish("power_formula", power_at_volume(n_a_plan, n_b_plan, p_history, breakeven, alpha), "f3")
+n_half_b = math.ceil(n_half * share_b)
+power_half_formula = publish("power_half_formula",
+                             power_at_volume(n_half - n_half_b, n_half_b, p_history, breakeven, alpha), "f3")
 
 
-def injection_power(n_sample, repeats, seed):
-    """Мощность инъекцией: единицы истории пересэмплируются с возвращением, метка группы рисуется заново,
-    не-конвертированные в B переводятся в конвертированных с вероятностью q = MDE / (1 − базовая доля)."""
+def injection_power(n_total: int, repeats: int, seed: int) -> tuple[float, float]:
+    """Мощность инъекцией: единицы истории пересэмплируются с возвращением до объёма n_total, метка группы
+    рисуется заново с плановым сплитом, не-конвертированные в B переводятся в конвертированные с вероятностью
+    q = MDE / (1 − доля истории) — в ожидании это даёт абсолютный сдвиг MDE. Мощность — доля повторов с p-value
+    ниже alpha; MCSE — стандартная ошибка этой доли."""
     rng = np.random.default_rng(seed)
-    nb = math.ceil(n_sample * share_b)
-    na = n_sample - nb
-    q = mde_abs / (1.0 - p_hat)
+    n_b = math.ceil(n_total * share_b)
+    n_a = n_total - n_b
+    q = breakeven / (1.0 - p_history)
     hits = 0
     for _ in range(repeats):
-        idx = rng.integers(0, n_history, size=n_sample)
-        y = y_all[idx]
-        perm = rng.permutation(n_sample)
-        ya = y[perm[:na]]
-        yb = y[perm[na:]].copy()
-        flip = (yb == 0) & (rng.random(nb) < q)
-        yb = yb + flip.astype(float)
-        xa = float(ya.sum())
-        xb = float(yb.sum())
-        pa = xa / na
-        pb = xb / nb
-        pool = (xa + xb) / n_sample
-        se = math.sqrt(pool * (1.0 - pool) * (1.0 / na + 1.0 / nb))
-        z = (pb - pa) / se
-        if abs(z) > z_crit:
-            hits += 1
-    power = hits / repeats
-    mcse = math.sqrt(power * (1.0 - power) / repeats)
-    return float(power), float(mcse)
+        y = history[rng.integers(0, len(history), size=n_total)]
+        is_b = rng.random(n_total) < share_b
+        flip = is_b & (y == 0.0) & (rng.random(n_total) < q)
+        y_b = y + flip.astype(float)
+        res = z_test_props(int(y[~is_b].sum()), int((~is_b).sum()), int(y_b[is_b].sum()), int(is_b.sum()), alpha)
+        hits += res["p_value"] < alpha
+    estimate = hits / repeats
+    return estimate, math.sqrt(estimate * (1.0 - estimate) / repeats)
 
 
-# Мощность выбранного дизайна при пороге окупаемости и мощность при половинном объёме
-inject_repeats = publish("inject_repeats", 800, "int")
-power_injection = injection_power(n_design, 800, 2027)[0]
+power_injection, power_mcse = injection_power(n_plan, INJECT_REPEATS, SEED_INJECT)
 power_injection = publish("power_injection", power_injection, "f3")
-power_mcse = publish("power_mcse", math.sqrt(power_injection * (1.0 - power_injection) / inject_repeats), "f4")
-power_half = injection_power(n_half, 800, 2028)[0]
+power_mcse = publish("power_mcse", power_mcse, "f4")
+power_half, power_half_mcse = injection_power(n_half, INJECT_REPEATS, SEED_INJECT + 1)
 power_half = publish("power_half", power_half, "f3")
-power_half_mcse = publish("power_half_mcse", math.sqrt(power_half * (1.0 - power_half) / inject_repeats), "f4")
+power_half_mcse = publish("power_half_mcse", power_half_mcse, "f4")
+power_verdict = publish("power_verdict",
+                        "формула подтверждается на истории" if abs(power_injection - power_formula) <= 3.0 * power_mcse
+                        else "формула и история расходятся", "str")
 
-# Разброс оценки на истории: пересплит меток на уровне пользователя при выбранном объёме
-sd_repeats = publish("sd_repeats", 800, "int")
-rng_sd = np.random.default_rng(2024)
-sd_effects = []
-for _ in range(800):
-    idx = rng_sd.integers(0, n_history, size=n_design)
-    y = y_all[idx]
-    is_b = rng_sd.random(n_design) < share_b
-    sd_effects.append(float(y[is_b].mean() - y[~is_b].mean()))
-sd_aa = publish("sd_aa", float(np.std(sd_effects, ddof=1)), "f5")
-sd_aa_mcse = publish("sd_aa_mcse", sd_aa / math.sqrt(2.0 * (sd_repeats - 1)), "f5")
-se_theory = publish("se_theory", math.sqrt(p_hat * (1.0 - p_hat) * (1.0 / n_fixed_a + 1.0 / n_fixed_b)), "f5")
-
-design_table = pd.DataFrame([
-    {"параметр": "базовая доля", "значение": f"{plan['p_base']:.4f}"},
-    {"параметр": "порог окупаемости (MDE)", "значение": f"{mde_abs:.4f} абсолютно"},
-    {"параметр": "сплит", "значение": f"доля B {share_b:.2f}"},
-    {"параметр": "уровень значимости / мощность", "значение": f"{alpha} / {power_plan}"},
-    {"параметр": "объём фиксированного теста", "значение": f"{n_fixed} (A {n_fixed_a}, B {n_fixed_b})"},
-    {"параметр": "выбранный дизайн", "значение": f"{n_design} пользователей, A {n_design_a}, B {n_design_b}"},
-    {"параметр": "дни и недели", "значение": f"{days_needed} дней, {weeks_design} недель при {per_day} пользователях в день"},
-    {"параметр": "бюджет", "значение": f"пул {days_pool} дней, {n_pool} пользователей; хватает: {days_needed <= days_pool}"},
-    {"параметр": "порог окупаемости", "значение": f"{breakeven:.4f}: нижняя граница интервала должна быть выше"},
-])
 power_table = pd.DataFrame([
-    {"объём": n_design, "повторы": inject_repeats, "мощность": f"{power_injection:.3f}",
-     "MCSE": f"{power_mcse:.4f}", "вывод": "плановая мощность с учётом MCSE"},
-    {"объём": n_half, "повторы": inject_repeats, "мощность": f"{power_half:.3f}",
-     "MCSE": f"{power_half_mcse:.4f}", "вывод": "половинный объём теряет мощность"},
+    {"объём": f"{n_plan} (план)", "мощность по формуле": format_number(power_formula, "f3"),
+     "мощность инъекцией": format_number(power_injection, "f3"), "MCSE": format_number(power_mcse, "f4"),
+     "вывод": power_verdict},
+    {"объём": f"{n_half} (половина)", "мощность по формуле": format_number(power_half_formula, "f3"),
+     "мощность инъекцией": format_number(power_half, "f3"), "MCSE": format_number(power_half_mcse, "f4"),
+     "вывод": "половинный объём теряет мощность"},
 ])
+display(power_table)
+
+# %% Разброс оценки при пересплите истории против теоретической SE; таблица дизайна
+
+sd_repeats = publish("sd_repeats", INJECT_REPEATS, "int")
+rng_split = np.random.default_rng(SEED_SPLIT)
+relabel = np.zeros(sd_repeats)
+for i in range(sd_repeats):
+    y = history[rng_split.integers(0, len(history), size=n_plan)]
+    is_b = rng_split.random(n_plan) < share_b
+    relabel[i] = y[is_b].mean() - y[~is_b].mean()
+sd_split = publish("sd_split", float(np.std(relabel, ddof=1)), "f5")
+sd_split_mcse = publish("sd_split_mcse", sd_split / math.sqrt(2.0 * (sd_repeats - 1)), "f5")
+se_theory = publish("se_theory", math.sqrt(p_history * (1.0 - p_history) * (1.0 / n_a_plan + 1.0 / n_b_plan)), "f5")
+sd_ratio = publish("sd_ratio", sd_split / se_theory, "f3")
+
 history_table = pd.DataFrame([
-    {"величина": "SD оценки на истории", "значение": f"{sd_aa:.5f}", "MCSE": f"{sd_aa_mcse:.5f}"},
-    {"величина": "теоретическая SE", "значение": f"{se_theory:.5f}", "MCSE": "—"},
-    {"величина": "отношение SD / SE", "значение": f"{sd_aa / se_theory:.3f}", "MCSE": "—"},
+    {"величина": "SD оценки при пересплите истории", "значение": format_number(sd_split, "f5"),
+     "MCSE": format_number(sd_split_mcse, "f5")},
+    {"величина": "теоретическая SE при том же объёме", "значение": format_number(se_theory, "f5"), "MCSE": "—"},
+    {"величина": "отношение SD / SE", "значение": format_number(sd_ratio, "f3"), "MCSE": "—"},
 ])
-print(f"D1: фиксированный объём {n_fixed} (A {n_fixed_a}, B {n_fixed_b}) → {days_needed} дней, {weeks_design} недель, "
-      f"пул {n_pool}; мощность инъекцией {power_injection:.3f} ± {power_mcse:.3f} (план {power_plan}); "
-      f"половинный объём {power_half:.3f} ± {power_half_mcse:.3f}; SD на истории {sd_aa:.5f} против SE {se_theory:.5f}; "
-      f"порог окупаемости {breakeven:.4f}")
-design_table, power_table, history_table
+design_table = pd.DataFrame([
+    {"параметр": "порог окупаемости", "значение": f"{format_number(breakeven, 'pp2')} абсолютно = {format_number(breakeven_rel, 'pct1')} к базе"},
+    {"параметр": "объём фиксированного теста", "значение": f"{n_plan} (A {n_a_plan}, B {n_b_plan})"},
+    {"параметр": "длительность", "значение": f"{days_needed} дней → {weeks_design} полных недель при {format_number(users_per_day, 'f0')} пользователях в день"},
+    {"параметр": "бюджет", "значение": f"лог {days_pool} дней, {n_pool} пользователей — {budget_ok}"},
+    {"параметр": "мощность при пороге окупаемости", "значение": f"формула {format_number(power_formula, 'f3')}, инъекция {format_number(power_injection, 'f3')} ± {format_number(power_mcse, 'f4')}"},
+])
+display(history_table)
+display(design_table)
