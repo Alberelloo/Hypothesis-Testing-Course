@@ -61,7 +61,7 @@ from exec_helpers import ROOT
 from test_ENV26 import THEME_TO, _evaluate, _headless, _settle, _wait, kernel_requests
 
 ENV = ROOT / "env"
-PRACTICE = "p5"
+PRACTICE = "p6"        # PLAN-REG: кластерная практика — П6 (p6); p5 — Байесовские (/3)
 SOLUTION_ROLES = ("solution", "check", "discussion")
 LABEL = "Решите сами"
 TOGGLE_CLOSED = "Показать решение"
@@ -122,6 +122,7 @@ def _expectations(data, plan):
 
 def _clean_md(line):
     s = re.sub(r"^\s{0,3}#{1,6}\s+", "", line.strip())
+    s = re.sub(r"^(?:[-*+]\s+|•\s+)", "", s)
     return re.sub(r"[*`]", "", s).strip()
 
 
@@ -145,7 +146,11 @@ def _markers(data, hidden):
                 cands.append(s)
             if (c["type"] == "markdown" and "$" not in s and not s.startswith(("|", "<", "!["))
                     and len(_clean_md(s)) >= 30):
-                cands.append(_clean_md(s))
+                md = _clean_md(s)
+                if s.startswith("**") and ". " in md:
+                    md = md.split(". ", 1)[1].strip()      # innerText ставит перевод строки после <strong>
+                if len(md) >= 30:
+                    cands.append(md)
         if cands:
             out[i] = cands[0]
     return out
@@ -527,7 +532,7 @@ def test_env126_detector_is_red_without_browser():
 # ---------------------------------------------------------------- исполняемая часть (headless-браузер)
 
 def test_env113_env114_env115_env116_env117_env124_env125_headless_practice_hides_solutions_and_marks_self_work(browser, built_site):
-    """read.html#p5 (DOM): до раскрытия в странице нет ни кода, ни картинок, ни текста решений (ENV-114),
+    """read.html#p6 (DOM): до раскрытия в странице нет ни кода, ни картинок, ни текста решений (ENV-114),
     у блоков самостоятельной работы метка «Решите сами» (ENV-113); «Показать решение» открывает
     сохранённые данные и переживает смену темы (ENV-115), один контрол с подписью (ENV-116); в
     оглавлении нет заголовков решения (ENV-124); запросов к ядру нет (ENV-117); лекция и неразмеченная

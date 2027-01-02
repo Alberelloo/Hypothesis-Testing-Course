@@ -37,6 +37,7 @@ from practice_kit import export as X  # noqa: E402
 COURSE = "1. Дизайн и анализ экспериментов"
 P1_CASE = "p1-clt-delta-ecom"
 P2_CASE = "p2-checkout-ecom"
+P3_CASE = "p3-offline-ecom"
 
 
 def _git(cwd, *args):
@@ -101,8 +102,8 @@ def test_env166_practice_export_has_no_figures_and_guard(exported):
         nb = json.loads((exported["out"] / rel).read_text(encoding="utf-8"))
         code_cells = [c for c in nb["cells"] if c["cell_type"] == "code"]
         assert code_cells
-        if item["id"] == "П1":
-            # /4 (P1-07, ADR 0062): механизм фигур есть — PNG display_data в выводах teacher-ноутбука
+        if item["id"] in ("П1", "П2"):
+            # /4 (P1-07, ADR 0062; PF-2: П1 и П2): механизм фигур есть — PNG display_data в выводах
             assert "image/png" in _image_mimes(nb)
             assert any(X._plot_imports(_source(c)) for c in code_cells)
             X._practice_media_guard(nb, rel, allow_media=True)
@@ -189,18 +190,18 @@ sys.exit(X.cli_export(sys.argv[3:]))
 @pytest.mark.parametrize("kind,expected", [("image", "вывод image/png"), ("import", "импорт matplotlib")],
                          ids=["image_png_output", "matplotlib_import"])
 def test_env166_guard_stops_export(kind, expected, exported, tmp_path):
-    """Подсаженный в `/2`-сборку (П2) вывод/импорт → export rc 1: путь практики (каталожный, ENV-56b), ячейка,
-    ENV-55; репозиторий читки не записан. Для `/4` (П1) графика разрешена (P1-07-4c), страж там не срабатывает."""
-    p2 = next(i for i in exported["doc"]["items"] if i["id"] == "П2")
-    assert p2["path"].startswith("practices/19. "), p2["path"]          # не прежний practices/П2/
+    """Подсаженный в `/2`-сборку (П3) вывод/импорт → export rc 1: путь практики (каталожный, ENV-56b), ячейка,
+    ENV-55; репозиторий читки не записан. Для `/4` (П1, П2) графика разрешена (P1-07-4c; PF-2), страж не срабатывает."""
+    p3 = next(i for i in exported["doc"]["items"] if i["id"] == "П3")
+    assert p3["path"].startswith("practices/20. "), p3["path"]          # не прежний practices/П3/
     out = tmp_path / "reader"
-    proc = subprocess.run([sys.executable, "-X", "utf8", "-c", INJECT, kind, P2_CASE, "--out", str(out)],
+    proc = subprocess.run([sys.executable, "-X", "utf8", "-c", INJECT, kind, P3_CASE, "--out", str(out)],
                           cwd=exported["src"], capture_output=True, text=True, encoding="utf-8")
     assert proc.returncode == 1, proc.stdout + proc.stderr
     injected = next(l for l in proc.stderr.splitlines() if l.startswith("INJECTED "))
     cell_id = injected.split()[-1]
-    assert f"{p2['path']}/practice.ipynb:{cell_id}: {expected}" in proc.stderr, proc.stderr
-    assert "practices/П2/" not in proc.stderr
+    assert f"{p3['path']}/practice.ipynb:{cell_id}: {expected}" in proc.stderr, proc.stderr
+    assert "practices/П3/" not in proc.stderr
     assert "ОШИБКА ЭКСПОРТА" in proc.stderr and "ENV-55" in proc.stderr and "ADR 0045" in proc.stderr
     assert "notebook_sha256 не совпал" not in proc.stderr       # остановил страж, а не запись ревью
     assert proc.stdout == "" and not out.exists()

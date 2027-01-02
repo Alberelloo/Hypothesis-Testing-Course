@@ -1,7 +1,7 @@
 """P1-07-1: кит — проверки шага на сборке (`checks_mode = "build"`, спека §6, инвариант I5).
 
-Проверяет: `manifest.checks` — 5 шагов ok, имена = `step.machine_checks`, sha256 = файлам `check/*.py`;
-в teacher нет ячеек-проверок (`role: check`, `tags: [check]`); `report.md` — «проверки: 5/5 ok»; подмена ключа
+Проверяет: `manifest.checks` — 4 шага ok, имена = `step.machine_checks`, sha256 = файлам `check/*.py`;
+в teacher нет ячеек-проверок (`role: check`, `tags: [check]`); `report.md` — «проверки: 4/4 ok»; подмена ключа
 `data/truth.json` → `BuildError("<шаг>: проверка <name>: …")`; `exec_cell` отдаёт `display_data` (PNG ≥ 1200 px,
 Markdown/HTML) в порядке печати; `metadata.practice.part` — номер части эталона, `role: check` в /4 допустим.
 """
@@ -24,7 +24,7 @@ from practice_kit import schema as S    # noqa: E402
 CASE = "p1-clt-delta-ecom"
 KIT = ROOT / "practice-kit"
 SKEL = KIT / "skeletons" / "p1-clt-delta"
-STEPS = ["L1", "A1", "K1", "K2", "K3"]
+STEPS = ["L1", "A1", "K1", "K2"]
 P27 = ["p2-checkout-ecom", "p3-offline-ecom", "p4-sequential-ecom",
        "p5-cluster-ecom", "p6-bayes-ecom", "p7-final-ecom"]
 
@@ -60,7 +60,7 @@ def test_i5_manifest_checks_five_ok_and_sha(built):
         assert record["names"] == steps[step]["machine_checks"], step
         assert record["sha256"] == __import__("hashlib").sha256(
             (SKEL / "check" / f"{step}.py").read_bytes()).hexdigest(), step
-    assert "проверки: 5/5 ok" in built["report"]
+    assert "проверки: 4/4 ok" in built["report"]
 
 
 def test_i5_teacher_has_no_check_cells_or_tags(built):
@@ -95,13 +95,15 @@ def test_i5_tampered_truth_breaks_build(monkeypatch, tmp_path):
 
 
 def test_i5_checks_mode_default_is_old_behaviour():
-    """Поле только у /4; у П2–П7 его нет — проверки остаются ячейками (поведение побайтно прежнее)."""
+    """Поле только у /4; у старых /2 его нет — проверки остаются ячейками (поведение побайтно прежнее)."""
     assert S.DEFAULT_CHECKS_MODE == "cells"
     assert "checks_mode" in S.TOP_KEYS_V4 and "checks_mode" not in S.TOP_KEYS
-    # каркасы П2–П7 — схемы /2 без нового поля
+    # PF-2: /4 — П1 и П2 (p2 переведён на /4); П3–П7 — схемы /2 без нового поля
     for path in sorted((KIT / "skeletons").glob("*/skeleton.toml")):
         doc = tomllib.loads(path.read_text(encoding="utf-8"))
-        if path.parent.name != "p1-clt-delta":
+        if path.parent.name in ("p1-clt-delta", "p2-checkout"):
+            assert doc["schema"] == S.SCHEMA_V4 and doc["checks_mode"] == "build", path
+        else:
             assert doc["schema"] != S.SCHEMA_V4 and "checks_mode" not in doc, path
 
 

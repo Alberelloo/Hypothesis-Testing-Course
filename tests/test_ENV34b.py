@@ -116,7 +116,8 @@ def test_env146_plausibility_p1_p10_green(kit):
     tries = kit["manifest"]["seed_search"]["tries"]
     assert tries[-1]["ok"] and tries[-1]["seed"] == kit["manifest"]["seed"] == 2038
     rejected = [t for t in tries if not t["ok"]]
-    assert rejected and all(t["failed"] for t in rejected)      # проверки работают, а не «всегда ок»
+    assert rejected == []                                       # PF-2: поиск /4 стартует с 2038 — первый сид принят
+    assert kit["manifest"]["seed_search"]["from"] == 2038
     stab = kit["manifest"]["seed_stability"]
     assert stab["total"] == 20 and stab["accepted"] / stab["total"] >= stab["min_accept"] == 0.8
     assert stab["failed"] and all(f["failed"] for f in stab["failed"])
@@ -224,12 +225,12 @@ def test_env135_numbers_only_from_registry(kit):
     for name, nb in (("practice.ipynb", kit["nb"]), ("student/practice.ipynb", kit["student"])):
         for cell in nb["cells"]:
             src = cell["source"] if isinstance(cell["source"], str) else "".join(cell["source"])
-            assert "{{" not in src and "}}" not in src, (name, cell.get("id"))
+            assert not S.PLACEHOLDER_RX.search(src), (name, cell.get("id"))   # /4: LaTeX {{…}} — не плейсхолдер
             # служебные ячейки работы/ответа группы вставляет env после сборки — это не текст комплекта
             if cell["cell_type"] == "markdown" and "inserted" not in cell["metadata"].get("practice", {}):
-                for tok, value, sig, _line in B._tokens(src):
+                for tok, value, sig, _line in B._tokens(B.TABLE_LINK_RX.sub("] ", src)):
                     assert sig < 2 or any(B._same(value, k) for k in known), (name, cell.get("id"), tok)
-    assert {row["key"] for row in kit["numbers"]} >= {"n_plan", "fpr", "power", "srm_pvalue", "effect_primary",
+    assert {row["key"] for row in kit["numbers"]} >= {"n_plan", "n_a", "power", "srm_pvalue", "effect_primary",
                                                         "ci_primary", "decision"}
     assert kit["summary"]["numbers"] == len(kit["numbers"])
 
@@ -238,7 +239,8 @@ def test_env135_replaced_number_turns_red(kit):
     """(е) Подставленное в текст число (не из реестра) — BuildError; нетронутый ноутбук проходит ту же проверку."""
     cells = json.loads(json.dumps(kit["nb"]["cells"]))
     rows = {row["key"]: row for row in kit["numbers"]}
-    allowed = [0.001, 0.05, 0.8, 0.95]
+    allowed = [float(c) for c in tomllib.loads(
+        (KIT / "skeletons" / "p2-checkout" / "skeleton.toml").read_text(encoding="utf-8"))["allowed_constants"]]
     B.check_markdown(cells, rows, allowed)                         # контроль: исходный проходит
     target = [c for c in cells if c["cell_type"] == "markdown" and rows["effect_primary"]["text"] in c["source"]]
     assert target, "в ноутбуке нет текста с эффектом основной метрики"
@@ -266,7 +268,7 @@ def test_env143_planted_literal_in_templates_is_red(tmp_path):
     templates = case_dir / "llm" / "templates.toml"
     E.compose(case_dir.as_posix())                                  # контроль: исходные тексты проходят
     planted = templates.read_text(encoding="utf-8").replace(
-        "Эффект {{n.effect_primary}} — это", "Эффект {{n.effect_primary}} (выручка +12 %) — это", 1)
+        "Решение — одно слово по правилу плана: {{n.decision}}.", "Решение — одно слово по правилу плана: {{n.decision}} (выручка +12 %).", 1)
     assert planted != templates.read_text(encoding="utf-8")
     templates.write_text(planted, encoding="utf-8")
     with pytest.raises(BuildError, match="собственное число"):
@@ -307,7 +309,8 @@ def test_env144_model_hook_records_provenance(tmp_path):
                                                                "templates.toml"}
     inp = B.load_inputs(B.resolve_case(case_dir.as_posix()))
     n_keys = {k for keys in B.declared_numbers(inp["skel_dir"]).values() for k in keys} | set(inp["domain"]["fmt"])
-    _blocks, info = E.load_blocks(inp, n_keys, [0.001, 0.05, 0.8, 0.95])
+    allowed = [float(c) for c in inp["skel"]["allowed_constants"]]
+    _blocks, info = E.load_blocks(inp, n_keys, allowed)
     assert info["provider"] == "llm"
     assert info["manifest"] == {"model": "fake-model@1", "prompt_sha256": doc["prompt_sha256"],
                                 "sources": doc["sources"], "attempts": 2, "wrapper_sha256": doc["wrapper_sha256"]}
@@ -347,19 +350,18 @@ def test_manifest_and_kit_layout(kit):
 
 
 def test_env133_student_version_and_key_outside_data(kit):
-    """Ключ — вне данных студента (P2); в студенческой версии нет решения, проверки и разбора контрольных точек."""
+    """Ключ — вне данных студента (P2 /4); в студенческой версии нет решения, проверки и разбора контрольных точек."""
     student = kit["out"] / "student"
     assert sorted(p.name for p in (student / "data").iterdir()) == ["assignments.csv", "orders.csv", "plan.json",
                                                                     "sessions.csv"]
-    roles = [c["metadata"].get("practice", {}).get("role") for c in kit["student"]["cells"]]
+    cells = kit["student"]["cells"]
+    assert len(cells) == 8                                     # /4: 4 открывателя + «Решение» + 3 пустые код-ячейки
+    assert [c["metadata"]["practice"].get("kind") for c in cells[:4]] == ["brief", "data", "task", "criteria"]
+    assert sum(1 for c in cells if c["metadata"].get("practice", {}).get("field") == "solution") == 4
+    roles = [c["metadata"].get("practice", {}).get("role") for c in cells]
     assert "solution" not in roles and "check" not in roles and "discussion" not in roles
-    ids = [c["id"] for c in kit["student"]["cells"]]
-    for step in ("K1", "K2", "K3"):
-        assert {"work-" + step, "answer-" + step} <= set(ids)          # env вставил ячейки работы и ответа группы
-    for cell in kit["student"]["cells"]:
-        if cell["cell_type"] == "code":
-            src = cell["source"] if isinstance(cell["source"], str) else "".join(cell["source"])
-            assert "truth" not in src, cell.get("id")
+    assert not [c for c in cells if c["cell_type"] == "code"
+                and "truth" in (c["source"] if isinstance(c["source"], str) else "".join(c["source"]))]
 
 
 def test_manifest_records_environment(kit):

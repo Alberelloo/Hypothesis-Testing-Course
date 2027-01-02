@@ -26,7 +26,7 @@ from practice_kit import schema as S      # noqa: E402
 from practice_kit import validate as V    # noqa: E402
 
 KIT = ROOT / "practice-kit"
-PILOT = KIT / "skeletons" / "p2-checkout"
+PILOT = KIT / "skeletons" / "p3-offline"
 P7 = KIT / "skeletons" / "p7-final"
 BuildError = B.BuildError
 
@@ -71,7 +71,7 @@ def test_env127_skeleton_schema():
     # состояние 34a). Реализация написана, ожидание усилено: предупреждений 0, и у каждого шага эталон
     # и проверка — не пустые и без заглушек (было: 5 предупреждений допускали отсутствие реализации).
     assert report.ok and len(report.warnings) == 0, [i.reason for i in report.warnings]
-    assert [b for b in _steps(PILOT)] == ["D1", "V1", "K1", "K2", "K3"]
+    assert [b for b in _steps(PILOT)] == ["L1", "D1", "A1", "K1", "K2", "K3"]
     for step in _steps(PILOT):
         for kind in ("solution", "check"):
             path = PILOT / kind / f"{step}.py"
@@ -108,7 +108,7 @@ def test_env127_schema_matches_env08():
     assert S.STUDENT_KINDS_V4 == tuple(env.STUDENT_KINDS_V4) == ("brief", "data", "task", "criteria")
     assert S.ROLES_V4 == S.ROLES_V3 == ("method", "tool")
     # P1-07: /4 добавляет checks_mode (по умолчанию "cells" — прежнее поведение ячеек check)
-    assert S.TOP_KEYS_V4 == S.TOP_KEYS_V3 | {"checks_mode"} and S.PHASE_KEYS_V4 == S.PHASE_KEYS_V3
+    assert S.TOP_KEYS_V4 == S.TOP_KEYS_V3 | {"checks_mode", "extra_rubrics", "tools"} and S.PHASE_KEYS_V4 == S.PHASE_KEYS_V3
     assert S.SOLUTION_FIELD_TITLE == "# Решение" and S.SOLUTION_FIELD_CELLS == 3
 
 
@@ -143,7 +143,7 @@ def test_p1_01_v3_org_texts_numbers_only_closed_set():
             for tok, value, _line in S.number_tokens(assess.read_text(encoding="utf-8")):
                 assert value in allowed or tok in org, (path, "assessment", tok)
     assert found_v3 == 0, "/3 заморожен без носителя: реальных /3-каркасов нет"
-    assert found_v4 == 1, "на этом этапе /4 — только П1"
+    assert found_v4 == 2, "PF-2: /4 — П1 и П2"
 
 
 def test_env127_tokenizer_is_env08():
@@ -159,50 +159,49 @@ NEGATIVE = [
     ("single_approach", lambda r, t: re.sub(r'allowed_approaches = \[\n(?:    ".*",\n)+\]',
                                             'allowed_approaches = [\n    "единственный подход",\n]', t, count=1),
      "allowed_approaches"),
-    ("no_machine_check", _sub('machine_checks = ["n_matches_tool", "duration_weeks"]', 'machine_checks = []'),
+    ("no_machine_check", _sub('machine_checks = ["effect_matches_key", "decomposition_consistent", "payback_rule"]', 'machine_checks = []'),
      "machine_checks"),
     ("unknown_field", lambda r, t: "seed = 42\n" + t, "неизвестное поле 'seed'"),
     ("bad_kind", _sub('kind = "wrapup"', 'kind = "summary"'), "kind = 'summary'"),
     ("bad_role", _sub('role = "method"', 'role = "theory"'), "role = 'theory'"),
     ("bad_step_type", _sub('type = "decide"', 'type = "conclude"'), "type = 'conclude'"),
-    ("both_kind_and_role", _sub('id = "M-roles"\nrole = "method"', 'id = "M-roles"\nkind = "intro"\nrole = "method"'),
+    ("both_kind_and_role", _sub('id = "M-unit"\nrole = "method"', 'id = "M-unit"\nkind = "intro"\nrole = "method"'),
      "ровно одно из kind"),
-    ("duplicate_id", _sub('id = "V1"', 'id = "D1"'), "повторяющийся id"),
-    ("id_not_dir", _sub('id = "p2-checkout"', 'id = "another"'), "не совпадает с каталогом"),
-    ("step_in_intro", _sub('kind = "checkpoint"\nminutes = 12\ntitle = "Отчёт владельцу"',
-                           'kind = "intro"\nminutes = 5\ntitle = "Отчёт владельцу"'),
+    ("duplicate_id", _sub('id = "A1"', 'id = "D1"'), "повторяющийся id"),
+    ("id_not_dir", _sub('id = "p3-offline"', 'id = "another"'), "не совпадает с каталогом"),
+    ("step_in_intro", _sub('kind = "checkpoint"\nminutes = 12\ntitle = "Сопоставимость групп, платформы и контрольная метрика"',
+                           'kind = "intro"\nminutes = 5\ntitle = "Сопоставимость групп, платформы и контрольная метрика"'),
      "только в checkpoint или self"),
     ("checkpoint_without_step", lambda r, t: re.sub(r"\n\[block\.step\]\ntype = \"decide\"\n[\s\S]*?\n\n", "\n", t, count=1),
      "block 'K3': в checkpoint нет [block.step]"),
     ("phase_order", _sub('kind = "intro"\nminutes = 5\ntitle = "Постановка"',
                          'kind = "wrapup"\nminutes = 5\ntitle = "Постановка"'), "порядок фаз"),
-    ("self_between_phases", _sub('kind = "wrapup"\nminutes = 9\ntitle = "Итоги"',
+    ("self_between_phases", _sub('kind = "wrapup"\nminutes = 3\ntitle = "Итоги"',
                                  'kind = "self"\nminutes = 25\ntitle = "Итоги"'), "порядок фаз"),
-    ("timing_total", _sub('id = "S"\nkind = "wrapup"\nminutes = 9', 'id = "S"\nkind = "wrapup"\nminutes = 10'),
+    ("timing_total", _sub('id = "S"\nkind = "wrapup"\nminutes = 3', 'id = "S"\nkind = "wrapup"\nminutes = 4'),
      "нужно 90"),
-    ("checkpoint_minutes", _sub('id = "K1"\nkind = "checkpoint"\nminutes = 12', 'id = "K1"\nkind = "checkpoint"\nminutes = 9'),
+    ("checkpoint_minutes", _sub('id = "K2"\nkind = "checkpoint"\nminutes = 12', 'id = "K2"\nkind = "checkpoint"\nminutes = 9'),
      "точка — 10–15 минут"),
     ("warmup_minutes", _sub('kind = "warmup"\nminutes = 10', 'kind = "warmup"\nminutes = 9'), "у warmup ровно 10"),
-    ("hours_three_needs_pair", _sub("hours = 1.5", "hours = 3.0"), "первая пара"),
     ("bad_requires", _sub("lo = 0.05\nhi = 0.5", "lo = 0.6\nhi = 0.5"), "lo > hi"),
-    ("bad_hours", _sub("hours = 1.5", "hours = 2.0"), "hours — 1.5 или 3.0"),
-    ("context_whole_tool_block", _sub('    "I",\n', '    "I",\n    "T-size",\n    "M-roles",\n    "W",\n'),
+    ("bad_hours", _sub("hours = 3.0", "hours = 2.0"), "hours — 1.5 или 3.0"),
+    ("context_whole_tool_block", _sub('    "I",\n', '    "I",\n    "T-size",\n    "M-power",\n    "W",\n'),
      "context_blocks: 'T-size'"),
     ("context_rubric_part", _sub('    "I",\n', '    "I",\n    "K2.rubric",\n    "rubrics/design.md",\n'),
      "context_blocks: 'K2.rubric' — часть шага называется task или discussion"),
     ("context_missing_block", _sub('    "I",\n', '    "I",\n    "nope",\n'), "такого блока нет"),
-    ("bank_outside_warmup", _sub('title = "Постановка"\ntext = "text/I.md"', 'title = "Постановка"\ntext = "text/I.md"\nbank = "02-p2-multiplicity-guardrail.md"'),
+    ("bank_outside_warmup", _sub('title = "Постановка"\ntext = "text/I.md"', 'title = "Постановка"\ntext = "text/I.md"\nbank = "05-p3-trust-clusters.md"'),
      "только в warmup"),
-    ("bank_file_missing", _sub('bank = "02-p2-multiplicity-guardrail.md"', 'bank = "no-such-file.md"'), "нет в bank/"),
+    ("bank_file_missing", _sub('bank = "05-p3-trust-clusters.md"', 'bank = "no-such-file.md"'), "нет в bank/"),
     ("missing_text", _sub('text = "text/W.md"', 'text = "text/absent.md"'), "файла нет — text/absent.md"),
     ("text_outside_dir", _sub('text = "text/W.md"', 'text = "text/../skeleton.toml"'), "внутри каркаса"),
     ("missing_solution", lambda r, t: (r / "solution" / "K1.py").unlink(), "файла нет — solution/K1.py"),
     ("missing_check", lambda r, t: (r / "check" / "K3.py").unlink(), "файла нет — check/K3.py"),
-    ("check_not_described", _sub('machine_checks = ["n_matches_tool", "duration_weeks"]',
-                                 'machine_checks = ["n_matches_tool", "totally_new_check"]'), "не описана в check/"),
-    ("machine_check_duplicated", _sub('machine_checks = ["counts_match_key", "srm_ok"]',
-                                      'machine_checks = ["counts_match_key", "srm_ok", "n_matches_tool"]'), "уже объявлена"),
-    ("shared_file", _sub('solution = "solution/V1.py"', 'solution = "solution/D1.py"'), "уже используется"),
+    ("check_not_described", _sub('machine_checks = ["effect_matches_key", "decomposition_consistent", "payback_rule"]',
+                                 'machine_checks = ["effect_matches_key", "decomposition_consistent", "totally_new_check"]'), "не описана в check/"),
+    ("machine_check_duplicated", _sub('machine_checks = ["effect_matches_key", "decomposition_consistent", "payback_rule"]',
+                                      'machine_checks = ["effect_matches_key", "decomposition_consistent", "payback_rule", "decision_follows_rule"]'), "уже объявлена"),
+    ("shared_file", _sub('solution = "solution/A1.py"', 'solution = "solution/D1.py"'), "уже используется"),
     ("unreferenced_file", lambda r, t: (r / "rubrics" / "orphan.md").write_text("# забыли\n", encoding="utf-8"),
      "не указан в skeleton.toml"),
     ("stray_file", lambda r, t: (r / "notes.md").write_text("заметки\n", encoding="utf-8"), "посторонний файл 'notes.md'"),
@@ -237,7 +236,9 @@ def test_env127_cli_exit_codes(tmp_path):
     assert strict.returncode == 0 and "предупреждений — 0" in strict.stdout, strict.stdout
     broken_strict = run("practice_kit", "validate", broken.as_posix(), "--strict")
     assert broken_strict.returncode == 1 and "visualize" in broken_strict.stdout
-    warn_only = _broken(tmp_path / "warn", _sub("minutes = 25", "minutes = 35"))  # self-фаза вне бюджета 20–30 мин
+    # self-фаза вне бюджета 20–30 мин; сумма self остаётся 90 (35 + 25 + 30), иначе это уже ошибка «hours = 3»
+    warn_only = _broken(tmp_path / "warn", lambda r, t: t.replace("minutes = 30", "minutes = 35", 1)
+                        .replace("minutes = 30", "minutes = 25", 1))
     assert run("practice_kit.validate", warn_only.as_posix()).returncode == 0
     warned = run("practice_kit", "validate", warn_only.as_posix(), "--strict")
     assert warned.returncode == 1 and "ПРЕДУПРЕЖД." in warned.stdout
@@ -307,7 +308,7 @@ def test_env128_negative_unknown_placeholder(extra, expected, tmp_path):
 
 def test_env128_external_registry(tmp_path):
     """С внешним реестром плейсхолдер пространства имён разрешается только из него (сборка, R2)."""
-    assert V.validate(PILOT, registry={"case": {"brief"}, "n": _declared_numbers()}).ok
+    assert V.validate(PILOT, registry={"case": {"brief", "units"}, "n": _declared_numbers()}).ok
     report = V.validate(PILOT, registry={"case": set()})
     assert any("{{case.brief}} не разрешается из реестра" in r for r in _reasons(report)), _reasons(report)
 
@@ -326,16 +327,16 @@ def test_env129_step_contract():
     import tomllib
     doc = tomllib.loads((PILOT / "skeleton.toml").read_text(encoding="utf-8"))
     steps = {b["id"]: b["step"] for b in doc["block"] if "step" in b}
-    assert len(steps) == 5
+    assert len(steps) == 6
     assert {b["id"]: b["step"]["type"] for b in doc["block"] if "step" in b} == {
-        "D1": "design", "V1": "validate", "K1": "data-prep", "K2": "estimate", "K3": "decide"}
+        "L1": "data-prep", "D1": "design", "A1": "validate", "K1": "estimate", "K2": "estimate", "K3": "decide"}
     for sid, st in steps.items():
         assert len(st["allowed_approaches"]) >= 2 and st["student_decides"] and st["machine_checks"], sid
         for f in ("compute", "visualize", "arrive", "question", "artefact"):
             assert st[f].strip(), (sid, f)
         assert not re.search(r"\d", st["arrive"] + st["question"]), f"{sid}: в вопросе и итоге шага — номер кейса, а не метод"
     self_ids = {b["id"] for b in doc["block"] if b.get("kind") == "self"}
-    assert self_ids == {"D1", "V1"}                      # до запуска — дома; после запуска — в классе
+    assert self_ids == {"L1", "D1", "A1"}                # PF-2: первая пара 3-часовой практики — self-фазы
 
 
 def test_env129_rubric_template_and_rubrics():
@@ -369,7 +370,7 @@ def test_env129_stub_in_self_is_allowed(tmp_path):
     (_drop(r"^\| \*\*Решение и следующий шаг\*\*.*\n"), "критериев, а нужно от 4 до 6"),
     (_sub("| **Артефакт** |", "| **Прочее** |"), "нет аспекта «качество артефакта»"),
     (_sub("| Не достигнут | Частично | Достигнут |", "| Не достигнут | Достигнут |"), "4: критерий и три уровня"),
-    (_sub("| Таблица полная;", "| |"), "пустая ячейка рубрики"),
+    (_sub("| Объём и способ проверки мощности не выбраны |", "| |"), "пустая ячейка рубрики"),
 ], ids=["three_criteria", "missing_aspect", "two_levels", "empty_cell"])
 def test_env129_negative_rubric(mutate, expected, tmp_path):
     root = _broken(tmp_path, lambda r, t: t)
@@ -385,18 +386,18 @@ def test_env129_negative_no_numbers_key_declared(tmp_path):
     # ключ — иначе проверка тривиальна. После 34b числа-результаты живут в блоках стадии text, и в text/*.md
     # каркаса ссылок на {{n.*}} нет (в S.md число-эталон оставался бы в студенческой версии — утечка по C.1).
     # Инвариант валидатора тот же; добавлен контроль: та же дописанная ссылка при объявленном ключе проходит.
-    link = "\nЭталон: p-value SRM — {{n.srm_pvalue}}.\n"
+    link = "\nЭталон: эффект — {{n.effect_primary}}.\n"
 
     def mutate(root, text):
         task = root / "text" / "K1.md"
         task.write_text(task.read_text(encoding="utf-8") + link, encoding="utf-8")
         solution = root / "solution" / "K1.py"
-        solution.write_text(solution.read_text(encoding="utf-8").replace('"srm_pvalue"', '"renamed_key"'),
+        solution.write_text(solution.read_text(encoding="utf-8").replace('"effect_primary"', '"renamed_key"'),
                             encoding="utf-8")
 
     assert V.validate(_broken(tmp_path / "control", _append("text/K1.md", link))).errors == []   # контроль: ключ объявлен
     report = V.validate(_broken(tmp_path / "broken", mutate))
-    assert any("{{n.srm_pvalue}} не разрешается из реестра" in r for r in _reasons(report)), _reasons(report)
+    assert any("{{n.effect_primary}} не разрешается из реестра" in r for r in _reasons(report)), _reasons(report)
 
 
 # ---------------------------------------------------------------- ENV-140: ноутбуков нет
@@ -467,7 +468,7 @@ def _publish_mismatch(root):
     return out
 
 
-@pytest.mark.parametrize("skel", [PILOT, P7], ids=["p2-checkout", "p7-final"])
+@pytest.mark.parametrize("skel", [PILOT, P7], ids=["p3-offline", "p7-final"])
 def test_env34c_fix_numbers_equal_published_keys(skel):
     """ENV-34c-fix: ключи NUMBERS каждого эталона — ровно те, что код публикует (оракул независим от разбора);
     L1 каркаса П7 — пятнадцать ключей дословно по файлу."""
@@ -498,7 +499,7 @@ def _one_line_numbers(root):
         _replace_numbers(path, "NUMBERS = (" + ", ".join(f'"{k}"' for k in keys) + ")")
 
 
-@pytest.mark.parametrize("skel", [PILOT, P7], ids=["p2-checkout", "p7-final"])
+@pytest.mark.parametrize("skel", [PILOT, P7], ids=["p3-offline", "p7-final"])
 def test_env34c_fix_one_line_form_passes_validator_and_builder(skel, tmp_path):
     """ENV-34c-fix: кортеж в одну строку валидатор пропускает, и сборщик читает из него те же ключи, что из
     многострочного; `--strict`-эквивалент — ошибок и предупреждений нет."""
@@ -538,7 +539,7 @@ def test_env34c_fix_negative_numbers_validator_and_builder_agree(text, expected,
     load = B.load_inputs
     monkeypatch.setattr(B, "load_inputs", lambda case_path: {**load(case_path), "skel_dir": root})
     with pytest.raises(BuildError, match=re.escape(expected)):
-        B.build("p2-checkout-ecom", out=tmp_path / "out", reviewer="tests/test_ENV34a.py")
+        B.build("p3-offline-ecom", out=tmp_path / "out", reviewer="tests/test_ENV34a.py")
 
 
 def test_env34c_fix_detector_removed_key_is_red(tmp_path):
@@ -569,10 +570,10 @@ def test_env34c_fix_one_line_form_builds_same_numbers(tmp_path, monkeypatch):
         monkeypatch.setattr(B, "load_inputs", lambda case_path: {**load(case_path), "skel_dir": one_line})
         monkeypatch.setattr(B.enrich, "load_blocks",
                             lambda inp, n_keys, allowed: load_blocks({**inp, "skel_dir": PILOT}, n_keys, allowed))
-        a = B.build("p2-checkout-ecom", out=tmp_path / "a", reviewer="tests/test_ENV34a.py")["manifest"]
+        a = B.build("p3-offline-ecom", out=tmp_path / "a", reviewer="tests/test_ENV34a.py")["manifest"]
         monkeypatch.setattr(B, "load_inputs", load)
         monkeypatch.setattr(B.enrich, "load_blocks", load_blocks)
-        b = B.build("p2-checkout-ecom", out=tmp_path / "b", reviewer="tests/test_ENV34a.py")["manifest"]
+        b = B.build("p3-offline-ecom", out=tmp_path / "b", reviewer="tests/test_ENV34a.py")["manifest"]
     finally:
         shutil.rmtree(one_line.parent)
     assert a["numbers_sha256"] == b["numbers_sha256"] and a["truth_sha256"] == b["truth_sha256"]

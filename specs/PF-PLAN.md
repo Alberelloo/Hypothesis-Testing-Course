@@ -60,7 +60,7 @@
 
 | Практика | Волны (ветка → коммит) | Зависимости | Оценка |
 |---|---|---|---|
-| **PF-2 П2 z-тест** (1.5 ч) | PF-2-1 кит-инструменты (типизированные `_diff_props/z_test_props/ni_test/z_test_means/apply_decision_rule` новым блоком в конце `kit/tools.py`, срез хвоста prepay в `build.py`, `test_PF_2_tools.py`) → PF-2-2 каркас (schema/4: skeleton/text/rubrics/solution/check, tickets, assessment; compose; canonical build, seed 2038, reviews) → PF-2-3 тесты (`test_P2_case/teacher/stats.py` + `p2_02_baseline.py`, I11 в `test_P1_05_kit.py`) → PF-2-4 соседи (`test_ENV08/34/55/65`, `test_P1_07/10_*`, `test_PF_00_kit.py`) и docs (PROGRESS, HANDOFF, бэклог, `migration/П2.toml`; ADR — по §11 спеки) | PF-00 (слит, `4283ce64`), PLAN-REG | 2–3 дня, ~6 коммитов |
+| **PF-2 П2 z-тест** (1.5 ч) · **done** (2027-01-02) | PF-2-1 кит-инструменты (типизированные `_diff_props/z_test_props/ni_test/z_test_means/apply_decision_rule` новым блоком в конце `kit/tools.py`, срез хвоста prepay в `build.py`, `test_PF_2_tools.py`) → PF-2-2 каркас (schema/4: skeleton/text/rubrics/solution/check, tickets, assessment; compose; canonical build, seed 2038, reviews) → PF-2-3 тесты (`test_P2_case/teacher/stats.py` + `p2_02_baseline.py`, I11 в `test_P1_05_kit.py`) → PF-2-4 соседи (`test_ENV08/34/55/65`, `test_P1_07/10_*`, `test_PF_00_kit.py`) и docs (PROGRESS, HANDOFF, бэклог, `migration/П2.toml`; ADR — по §11 спеки) | PF-00 (слит, `4283ce64`), PLAN-REG | 2–3 дня, ~6 коммитов |
 
 > **Спека PF-2:** `specs/P2-01.md` v1.0 (`ready`, оркестратор GLM 5.4, 2027-01-02; база `main` `4283ce64`): дословные
 > `skeleton.toml` (5 шагов D1→L1→A1→K1→K2, `tools` из семи имён, `extra_rubrics = ["rubrics/decide.md"]`), I/DATA/TASK/CRIT,
