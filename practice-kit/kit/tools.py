@@ -710,3 +710,224 @@ def apply_decision_rule_sequential(primary_crossed: bool, effect_positive: bool,
     не сработал. «Неухудшение не доказано» и «вред обнаружен» — разные причины отказа; обе дают hold.
     """
     return "rollout" if primary_crossed and effect_positive and ni["proven"] and not harm_detected else "hold"
+
+
+# ---- PF-5-1: типизированные инструменты П5 (в преамбуле только у кейсов на скелете p5-bayes).
+# P5-01 §10.1: новый блок после блока П4; существующие сегменты и их байты не меняются. Только стандартная библиотека:
+# бета-функции — непрерывная дробь (Ленц), P(B > A) — сумма Миллера для целого a второй группы, ожидаемые потери —
+# сумма и квадратура Симпсона по сетке; Монте-Карло — random.Random (MT19937) с фиксированным сидом. Скаляры.
+
+
+def beta_mean(a: float, b: float) -> float:
+    """Среднее Beta(a, b): a / (a + b)."""
+    return a / (a + b)
+
+
+def beta_sd(a: float, b: float) -> float:
+    """Стандартное отклонение Beta(a, b): √[a·b / ((a + b)²·(a + b + 1))]."""
+    return math.sqrt(a * b / ((a + b) ** 2 * (a + b + 1.0)))
+
+
+def beta_log_pdf(x: float, a: float, b: float) -> float:
+    """Логарифм плотности Beta(a, b) в точке `x`; вне (0, 1) — минус бесконечность."""
+    if not 0.0 < x < 1.0:
+        return -math.inf
+    return (a - 1.0) * math.log(x) + (b - 1.0) * math.log1p(-x) - (math.lgamma(a) + math.lgamma(b) - math.lgamma(a + b))
+
+
+def beta_pdf(x: float, a: float, b: float) -> float:
+    """Плотность Beta(a, b) в точке `x` (нормировка через lgamma — устойчива при сотнях и тысячах в параметрах)."""
+    return math.exp(beta_log_pdf(x, a, b))
+
+
+def _beta_cf(a: float, b: float, x: float, max_iter: int = 2000, eps: float = 1e-14) -> float:
+    """Непрерывная дробь регуляризованной неполной бета-функции (алгоритм Ленца) в точке x ∈ (0, 1).
+
+    Сходится при x < (a + 1)/(a + b + 2); переход к симметричной ветке делает `beta_ix`.
+    """
+    tiny = 1e-300
+    qab, qap, qam = a + b, a + 1.0, a - 1.0
+    c = 1.0
+    d = 1.0 - qab * x / qap
+    d = 1.0 / (tiny if abs(d) < tiny else d)
+    h = d
+    for m in range(1, max_iter + 1):
+        m2 = 2.0 * m
+        aa = m * (b - m) * x / ((qam + m2) * (a + m2))
+        d = 1.0 + aa * d
+        d = 1.0 / (tiny if abs(d) < tiny else d)
+        c = 1.0 + aa / c
+        c = tiny if abs(c) < tiny else c
+        h *= d * c
+        aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2))
+        d = 1.0 + aa * d
+        d = 1.0 / (tiny if abs(d) < tiny else d)
+        c = 1.0 + aa / c
+        c = tiny if abs(c) < tiny else c
+        delta = d * c
+        h *= delta
+        if abs(delta - 1.0) < eps:
+            return h
+    raise ArithmeticError(f"непрерывная дробь бета-функции не сошлась за {max_iter} итераций")
+
+
+def beta_ix(x: float, a: float, b: float) -> float:
+    """Регуляризованная неполная бета-функция I_x(a, b) = P(Beta(a, b) ≤ x); на [0, 1].
+
+    Ветка выбирается по симметрии: I_x(a, b) = 1 − I_{1−x}(b, a), дробь считается там, где она сходится быстрее.
+    """
+    if x <= 0.0:
+        return 0.0
+    if x >= 1.0:
+        return 1.0
+    flip = x >= (a + 1.0) / (a + b + 2.0)
+    aa, bb, xx = (b, a, 1.0 - x) if flip else (a, b, x)
+    log_norm = math.lgamma(a) + math.lgamma(b) - math.lgamma(a + b)
+    front = math.exp(aa * math.log(xx) + bb * math.log1p(-xx) - log_norm) / aa
+    value = front * _beta_cf(aa, bb, xx)
+    return 1.0 - value if flip else value
+
+
+def beta_cdf(x: float, a: float, b: float) -> float:
+    """CDF Beta(a, b) в точке `x`: P(θ ≤ x)."""
+    return beta_ix(x, a, b)
+
+
+def beta_sf(x: float, a: float, b: float) -> float:
+    """Верхний хвост Beta(a, b) в точке `x`: P(θ > x) = I_{1−x}(b, a) — точен и там, где CDF почти единица."""
+    return beta_ix(1.0 - x, b, a)
+
+
+def beta_quantile(q: float, a: float, b: float) -> float:
+    """Квантиль уровня `q` для Beta(a, b): бинарный поиск по CDF (60 шагов — до ~1e-18 по оси)."""
+    if not 0.0 <= q <= 1.0:
+        raise ValueError("q — уровень квантили в [0, 1]")
+    lo, hi = 0.0, 1.0
+    for _ in range(60):
+        mid = 0.5 * (lo + hi)
+        if beta_ix(mid, a, b) < q:
+            lo = mid
+        else:
+            hi = mid
+    return 0.5 * (lo + hi)
+
+
+def beta_interval(a: float, b: float, level: float = 0.95) -> tuple[float, float]:
+    """Равнохвостый интервал Beta(a, b) уровня `level`: (квантиль (1 − level)/2, квантиль 1 − (1 − level)/2).
+
+    Это утверждение о параметре при данном приоре, а не частотная гарантия покрытия.
+    """
+    tail = (1.0 - level) / 2.0
+    return beta_quantile(tail, a, b), beta_quantile(1.0 - tail, a, b)
+
+
+def p_gt_sum(a_first: float, b_first: float, a_second: int, b_second: float) -> float:
+    """P(θ_second > θ_first) для независимых Beta(a_first, b_first) и Beta(a_second, b_second) — точно.
+
+    Конечная сумма (формула Миллера): P = Σ_i B(a_first + i, b_first + b_second) /
+    [(b_second + i)·B(1 + i, b_second)·B(a_first, b_first)], i от нуля до a_second − 1, поэтому
+    `a_second` — целое положительное (апостериор Beta(a + x, b + n − x) при целом априорном a).
+    """
+    if not float(a_second).is_integer() or a_second < 1:
+        raise ValueError("a_second — целое положительное (первый параметр второго распределения)")
+    log_base = math.lgamma(a_first) + math.lgamma(b_first) - math.lgamma(a_first + b_first)
+    total = 0.0
+    for i in range(int(a_second)):
+        log_term = (math.lgamma(a_first + i) + math.lgamma(b_first + b_second) - math.lgamma(a_first + b_first + b_second + i)
+                    - math.log(b_second + i) - (math.lgamma(1.0 + i) + math.lgamma(b_second) - math.lgamma(1.0 + i + b_second))
+                    - log_base)
+        total += math.exp(log_term)
+    return total
+
+
+def expected_loss_sum(a_first: int, b_first: float, a_second: int, b_second: float) -> float:
+    """Ожидаемые потери от выбора второго варианта: L = E[max(θ_first − θ_second, 0)] — точно.
+
+    Опирается на тождество E[θ·1{θ > y}] = m·P(θ' > y), где θ' ~ Beta(a + 1, b), m = a/(a + b), и на формулу
+    Миллера; целыми должны быть `a_first` и `a_second`. Тот же расчёт квадратурой — `expected_loss_quad`.
+    """
+    m_first, m_second = beta_mean(a_first, b_first), beta_mean(a_second, b_second)
+    t1 = p_gt_sum(a_second, b_second, a_first + 1, b_first)   # P(θ'_first > θ_second)
+    t2 = p_gt_sum(a_first, b_first, a_second + 1, b_second)   # P(θ'_second > θ_first)
+    return m_first * t1 - m_second * (1.0 - t2)
+
+
+def simpson(y: Sequence[float], f: Sequence[float]) -> float:
+    """Интеграл значений `f` по равномерной сетке `y` с чётным числом интервалов (формула Симпсона)."""
+    if len(y) != len(f) or len(y) < 3 or len(y) % 2 == 0:
+        raise ValueError("simpson: сетка и значения одной длины, нечётное число точек ≥ 3")
+    h = y[1] - y[0]
+    if any(abs((y[i + 1] - y[i]) - h) > 1e-12 * max(1.0, abs(h)) for i in range(len(y) - 1)):
+        raise ValueError("simpson: сетка равномерная")
+    total = f[0] + f[-1] + 4.0 * sum(f[1:-1:2]) + 2.0 * sum(f[2:-1:2])
+    return h / 3.0 * total
+
+
+def posterior_grid(a_first: float, b_first: float, a_second: float, b_second: float, half_width: float = 8.0,
+                   points: int = 1201) -> list[float]:
+    """Равномерная сетка из `points` точек (нечётное), накрывающая оба апостериора в пределах ±half_width sd от среднего."""
+    m_first, m_second = beta_mean(a_first, b_first), beta_mean(a_second, b_second)
+    sd_first, sd_second = beta_sd(a_first, b_first), beta_sd(a_second, b_second)
+    lo = max(1e-9, min(m_first - half_width * sd_first, m_second - half_width * sd_second))
+    hi = min(1.0 - 1e-9, max(m_first + half_width * sd_first, m_second + half_width * sd_second))
+    if points % 2 == 0 or points < 3:
+        raise ValueError("points — нечётное число точек ≥ 3")
+    step = (hi - lo) / (points - 1)
+    return [lo + i * step for i in range(points)]
+
+
+def p_gt_quad(a_first: float, b_first: float, a_second: float, b_second: float, y: Sequence[float]) -> float:
+    """P(θ_second > θ_first) = ∫ f_second(y)·F_first(y) dy по сетке `y` — квадратура Симпсона (контроль суммы)."""
+    return simpson(y, [beta_pdf(x, a_second, b_second) * beta_ix(x, a_first, b_first) for x in y])
+
+
+def expected_loss_quad(a_first: float, b_first: float, a_second: float, b_second: float, y: Sequence[float]) -> float:
+    """L = ∫ f_second(y)·[m_first·SF_{a_first + 1, b_first}(y) − y·SF_{a_first, b_first}(y)] dy по сетке `y`."""
+    m_first = beta_mean(a_first, b_first)
+    return simpson(y, [beta_pdf(x, a_second, b_second) * (m_first * beta_sf(x, a_first + 1.0, b_first)
+                                                           - x * beta_sf(x, a_first, b_first)) for x in y])
+
+
+import random
+
+
+def mc_samples(a_first: float, b_first: float, a_second: float, b_second: float, draws: int,
+               seed: int) -> tuple[list[float], list[float]]:
+    """Независимые сэмплы из двух апостериоров: один генератор MT19937 с фиксированным сидом, сначала первая группа.
+
+    Числа воспроизводимы в одной версии Python (алгоритм `betavariate` стабилен); сид — параметр плана.
+    """
+    rng = random.Random(int(seed))
+    first = [rng.betavariate(a_first, b_first) for _ in range(int(draws))]
+    second = [rng.betavariate(a_second, b_second) for _ in range(int(draws))]
+    return first, second
+
+
+def mcse_proportion(p: float, draws: int) -> float:
+    """Стандартная ошибка Монте-Карло для доли (например, P(B > A) по сэмплам): √[p·(1 − p)/S]."""
+    return math.sqrt(p * (1.0 - p) / draws)
+
+
+def mcse_mean(values: Sequence[float]) -> float:
+    """Стандартная ошибка Монте-Карло для среднего произвольной величины (например, потерь): sd / √S, sd несмещённое."""
+    n = len(values)
+    if n < 2:
+        raise ValueError("mcse_mean: нужно не меньше двух значений")
+    mean = sum(values) / n
+    var = sum((v - mean) ** 2 for v in values) / (n - 1)
+    return math.sqrt(var / n)
+
+
+def loss_below_threshold(loss: float, eps_theta: float) -> bool:
+    """Первое условие плана — правило потерь: запускать B, если ожидаемые потери L(B) в конверсии ниже порога eps_theta."""
+    return bool(loss < eps_theta)
+
+
+def decide_by_plan(loss_ok: bool, ni: dict[str, float | bool]) -> Literal["rollout", "hold"]:
+    """Правило решения байесовского плана: код "rollout" или "hold".
+
+    Выкатываем, только если по основной метрике ожидаемые потери ниже порога плана при всех приорах (loss_ok)
+    и по контрольной метрике неухудшение доказано частотным инструментом (ni["proven"]): верхняя граница
+    одностороннего интервала не выше границы плана. Иначе — не выкатываем; причину называет отчёт.
+    """
+    return "rollout" if loss_ok and ni["proven"] else "hold"

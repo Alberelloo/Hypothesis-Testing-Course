@@ -83,10 +83,11 @@ def test_pf31_tool_names():
     """(в) S.tool_names() заканчивается тремя именами П3; test_PF_00_kit.TOOL_NAMES ему равен."""
     names = S.tool_names()
     # PF-4-1: после П3 добавлен блок П4 — имена П3 больше не хвост списка
-    assert names[-8:-5] == P3_NAMES
+    k3 = names.index("power_at_volume")
+    assert names[k3:k3 + 3] == P3_NAMES
     import test_PF_00_kit as K00
     assert K00.TOOL_NAMES == names
-    assert len(K00.TOOL_NAMES) == 19
+    assert len(K00.TOOL_NAMES) == 40
 
 
 def test_power_at_volume_formula():

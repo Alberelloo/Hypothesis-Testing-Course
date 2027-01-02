@@ -22,7 +22,11 @@ TOOL_NAMES = ("sample_size", "_diff_props", "z_test_props", "ni_test", "z_test_m
               "apply_decision_rule", "format_number", "var_ratio_delta", "RatioStats",
               "ratio_delta_stats", "effect_estimate", "power_at_volume", "psi_balance",
               "apply_decision_rule_payback", "gst_boundaries", "msprt_log_lambda", "msprt_radius",
-              "always_valid_p", "apply_decision_rule_sequential")
+              "always_valid_p", "apply_decision_rule_sequential",
+              "beta_mean", "beta_sd", "beta_log_pdf", "beta_pdf", "_beta_cf", "beta_ix", "beta_cdf",
+              "beta_sf", "beta_quantile", "beta_interval", "p_gt_sum", "expected_loss_sum", "simpson",
+              "posterior_grid", "p_gt_quad", "expected_loss_quad", "mc_samples", "mcse_proportion",
+              "mcse_mean", "loss_below_threshold", "decide_by_plan")
 
 
 def _reasons(report):

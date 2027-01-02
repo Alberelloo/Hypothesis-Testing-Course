@@ -51,7 +51,7 @@ def test_pf41_block_has_five_defs():
     i = src.index(hdr)
     assert i > src.index("# ---- PF-3-1")
     block = _block()
-    assert src.endswith(block)
+    assert 'def beta_mean' not in block and src.find(block) == i     # PF-5-1: блок П4 больше не конец файла
     names = re.findall(r"(?m)^def ([A-Za-z_]\w*)\(", block)
     assert names == list(P4_NAMES), names
     assert re.search(r"(?m)^class ", block) is None
@@ -85,10 +85,10 @@ def test_pf41_annotations():
 def test_pf41_tool_names():
     """(в) S.tool_names() кончается пятью именами; test_PF_00_kit.TOOL_NAMES равен и длина 19."""
     names = S.tool_names()
-    assert names[-5:] == P4_NAMES
+    assert names[-26:-21] == P4_NAMES      # PF-5-1: после П4 добавлен блок П5 (21 имя)
     import test_PF_00_kit as K00
     assert K00.TOOL_NAMES == names
-    assert len(K00.TOOL_NAMES) == 19
+    assert len(K00.TOOL_NAMES) == 40
 
 
 def test_gst_boundaries_anchors():
