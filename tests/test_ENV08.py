@@ -498,7 +498,7 @@ def test_ENV65_synthetic_valid_minimal():
 
 # ---------------------------------------------------------------- ENV-133 (ENV-34a-fix): минуты в аудитории и self-фазы
 
-PILOT_SKELETON = ROOT / "practice-kit" / "skeletons" / "p5-cluster" / "skeleton.toml"
+PILOT_SKELETON = ROOT / "practice-kit" / "skeletons" / "p7-final" / "skeleton.toml"
 SUB_PER_CHECKPOINT = 2 + 3 + 5   # подфазы точки: post + explain + review (ENV-08 §G); в тексте каркаса их нет
 
 
@@ -528,10 +528,10 @@ def test_ENV133_skeleton_minutes_in_class_plus_sub_is_90():
     `analyze_practice`: 90 — пара (минуты фаз в аудитории + подфазы точек), self-фазы — вне суммы."""
     phases, nb = _skeleton_nb()
     assert [k for _, k, _ in phases] == [
-        "self", "self", "warmup", "intro", "checkpoint", "checkpoint", "checkpoint", "wrapup"]
+        "self", "self", "self", "warmup", "intro", "checkpoint", "checkpoint", "checkpoint", "wrapup"]
     in_class = sum(m for _, k, m in phases if k != "self")
     self_minutes = sum(m for _, k, m in phases if k == "self")
-    assert (in_class, self_minutes) == (60, 55)   # 10 + 5 + (15 + 12 + 15) + 3; L1 25 + A1 30 — самостоятельная работа до пары
+    assert (in_class, self_minutes) == (60, 90)   # 10 + 5 + (15 + 12 + 15) + 3; L1 30 + D1 30 + A1 30 — legacy p7-final /2
 
     info = practice.analyze_practice(nb)
     assert info["minutes_in_class"] == in_class
@@ -584,7 +584,7 @@ def test_ENV133_detector_self_minutes_counted_in_class_is_red(monkeypatch):
         return sum(p["meta"]["minutes"] for p in phases), 0
 
     monkeypatch.setattr(practice, "_minutes_split", old_rule)
-    with pytest.raises(practice.BuildError, match="сумма минут в аудитории 145 != 90"):   # 55 + 60 + 30
+    with pytest.raises(practice.BuildError, match="сумма минут в аудитории 180 != 90"):   # 90 + 60 + 30
         practice.analyze_practice(nb)
     info = practice.analyze_practice(teacher)
     assert (info["total"], info["minutes_in_class"], info["minutes_self"]) == (90, 60, 0)  # П6 — как прежде

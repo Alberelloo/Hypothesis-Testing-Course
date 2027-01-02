@@ -39,7 +39,7 @@ PROBE_DIR = WORK / "prepay-probe"
 PROBE_PATH = PROBE_DIR / "case.toml"
 REVIEWS = KIT / "reviews"
 P27 = ["p2-checkout-ecom", "p3-offline-ecom", "p4-sequential-ecom",
-       "p5-cluster-ecom", "p5-bayes-ecom", "p7-final-ecom"]   # PF-5-2: бывший p6-bayes-ecom → p5-bayes-ecom
+       "p6-cluster-ecom", "p5-bayes-ecom", "p7-final-ecom"]   # PF-6-3: p5-cluster → p6-cluster
 
 PROBE_TOML = """schema = "practice-case/2"
 id = "prepay-probe"
@@ -158,7 +158,7 @@ def test_dgp_id_and_closed_key_sets():
     # новые наборы закрытые и не смешаны со старыми
     assert "guard_base" not in DP.PARAM_KEYS and "effect_primary" not in DP.PARAM_KEYS
     assert "users_per_day" not in DP.DATA_KEYS
-    assert B.CASE_OPTIONAL == frozenset(("plan", "dgp"))
+    assert B.CASE_OPTIONAL == frozenset(("plan", "dgp", "seed_select"))
     assert "dgp_prepay" in B.DOMAIN_OPTIONAL and "dgp_prepay" not in B.DOMAIN_KEYS
 
 

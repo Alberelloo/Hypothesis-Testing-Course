@@ -26,7 +26,7 @@ KIT = ROOT / "practice-kit"
 SKEL = KIT / "skeletons" / "p1-clt-delta"
 STEPS = ["L1", "A1", "K1", "K2"]
 P27 = ["p2-checkout-ecom", "p3-offline-ecom", "p4-sequential-ecom",
-       "p5-cluster-ecom", "p6-bayes-ecom", "p7-final-ecom"]
+       "p6-cluster-ecom", "p5-bayes-ecom", "p7-final-ecom"]
 
 
 def _src(cell):
@@ -101,7 +101,7 @@ def test_i5_checks_mode_default_is_old_behaviour():
     # PF-2: /4 — П1 и П2 (p2 переведён на /4); П3–П7 — схемы /2 без нового поля
     for path in sorted((KIT / "skeletons").glob("*/skeleton.toml")):
         doc = tomllib.loads(path.read_text(encoding="utf-8"))
-        if path.parent.name in ("p1-clt-delta", "p2-checkout", "p3-offline", "p4-sequential", "p5-bayes"):
+        if path.parent.name in ("p1-clt-delta", "p2-checkout", "p3-offline", "p4-sequential", "p5-bayes", "p6-cluster"):
             assert doc["schema"] == S.SCHEMA_V4 and doc["checks_mode"] == "build", path
         else:
             assert doc["schema"] != S.SCHEMA_V4 and "checks_mode" not in doc, path

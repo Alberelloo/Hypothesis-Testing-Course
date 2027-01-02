@@ -272,7 +272,7 @@ def test_i3_i11_p1_05_untouched():
     # PF-2-1: tools.py расширен блоком PF-2-1; PF-2-2/PF-3-2/PF-4-2: ревью П2–П4 обновлены — вне «не тронутых»
     assert _git_diff_stat("practice-kit/kit/dgp_prepay.py") == ""
     # PF-5-2: p6-bayes-ecom → p5-bayes-ecom, ревью П5 обновлено (вне «не тронутых»)
-    for pid in ("p5-cluster-ecom", "p7-final-ecom"):
+    for pid in ("p7-final-ecom",):
         assert _git_diff_stat(f"practice-kit/reviews/{pid}@1.json") == "", pid
 
 
@@ -352,12 +352,11 @@ def test_i6_rubrics_md(built):
     for sec in text.split("## ")[1:]:
         assert len([ln for ln in sec.split("\n") if ln.startswith("| **")]) == 4
     # PF-2-2/PF-3-2/PF-4-2: П2–П4 — уже /4 с extra_rubrics (свои rubrics.md — test_P2_teacher…test_P4_teacher)
-    # PF-5-2: П5 (бывший p6-bayes) — уже /4 с extra_rubrics; без extra_rubrics остались p5-cluster / p7
-    for pid in ("p5-cluster", "p7-final"):
+    # PF-5-2: П5 /4 с extra_rubrics; PF-6-3: p6-cluster тоже /4, без extra_rubrics остался только p7
+    for pid in ("p7-final",):
         sk = tomllib.loads((KIT / "skeletons" / pid / "skeleton.toml").read_text(encoding="utf-8"))
         assert "extra_rubrics" not in sk, pid
-    assert _git_diff_stat("practice-kit/skeletons/p5-cluster",
-                          "practice-kit/skeletons/p7-final") == ""
+    assert _git_diff_stat("practice-kit/skeletons/p7-final") == ""
     # сама рубрика записки — дословно §4.3.5
     assert (SKEL / "rubrics" / "decide.md").read_text(encoding="utf-8").strip() == DECIDE_MD.strip()
 
