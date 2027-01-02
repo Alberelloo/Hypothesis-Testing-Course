@@ -29,10 +29,10 @@
 | `pytest L02_02b + L02_02a + L02_01a…h -q` | см. итоговый лог | ориентир 51 passed |
 | pytest P1_04/05/07_lecture -q | 0 | **11 passed** (0.67 с); L02+P1_04/05/07_lecture = 62 |
 | P1-стражи P1_04_lecture, P1_05_lecture, P1_05_teacher, P1_07_lecture, P1_07_teacher, P1_09_tools | 1 | **35 passed, 1 failed** (P1_07_teacher::test_i2_refs_table… — preexisting на main b9eccc08; 17.34 с) |
-| pytest test_AI_core_untouched.py --basetemp=… (core.longpaths) | 1 | **16 passed, 1 failed** (	est_inv_1_core_bytes_equal_base — baseline main; 5.82 с) |
+| pytest test_AI_core_untouched.py --basetemp=… (core.longpaths) | 1 | **16 passed, 1 failed** (test_inv_1_core_bytes_equal_base — baseline main; 5.82 с) |
 | pytest test_ENV06 test_ENV40 -q | 1 | 23 passed, 1 failed (ENV06::test_ENV22_solution_head — baseline main; 47.60 с) |
 | pytest test_P1_06 -q -m "not slow and not aggregator" | 1 | 12 passed, 4 failed (baseline main b9eccc08: cells_registry 03, reading_model l03, p106_p105_refs, practices_untouched; 9.70 с) |
-| pytest test_Q17 test_B12a test_Q09 test_B15a -q | 1 | 207 passed, 14 failed (baseline subprocess/encoding; Q17 alias target 	est_q17_cells_on_head_equal_q17_rev зелёный; 147.98 с) |
+| pytest test_Q17 test_B12a test_Q09 test_B15a -q | 1 | 207 passed, 14 failed (baseline subprocess/encoding; Q17 alias target test_q17_cells_on_head_equal_q17_rev зелёный; 147.98 с) |
 | ENV01 | см. итоговый лог | только F7 `.github/workflows/publish_versions.yml` |
 
 ## Замечания
