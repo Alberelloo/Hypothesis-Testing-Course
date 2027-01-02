@@ -93,7 +93,7 @@ def test_i1_theory_on_place():
             assert "$" not in text, bid
         assert refs_here <= set(refs), (bid, refs_here - set(refs))
     assert used == REF_IDS
-    assert len(refs) == 31
+    assert len(refs) == 35      # PF-5-2: +4 id лекции 13
     for rid in REF_IDS:
         assert rid in refs
 

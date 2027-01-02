@@ -1,16 +1,16 @@
-# Реестр переноса учебных элементов практики П6 в комплект practice-kit (ENV-34d, инвариант ENV-134).
+# Реестр переноса учебных элементов практики П5 в комплект practice-kit (ENV-34d, инвариант ENV-134).
 # Один источник правды о судьбе каждого элемента: ровно один статус у каждого (carry | tool | drop).
 # Правила элементов и проверки — tests/test_ENV34d.py; сводка — reports/migration-ENV-34d.md.
 schema = "practice-migration/1"
-practice = "П6"
+practice = "П5"
 title = "Байесовские AB тесты"
-notebook = "1. Дизайн и анализ экспериментов/П6. Байесовские AB тесты/practice.ipynb"
-generator = "1. Дизайн и анализ экспериментов/П6. Байесовские AB тесты/data/generate_data.py"
-skeleton = "p6-bayes"
-case = "p6-bayes-ecom"
+notebook = "1. Дизайн и анализ экспериментов/П5. Байесовские AB тесты/practice.ipynb"
+generator = "1. Дизайн и анализ экспериментов/П5. Байесовские AB тесты/data/generate_data.py"
+skeleton = "p5-bayes"
+case = "p5-bayes-ecom"
 blocked_by = ""
 base = "fe30963"
-note = "Шаги каркаса p6-bayes: D1 (design), A1 (validate), K1 (estimate), K2 (present), K3 (decide)."
+note = "Шаги каркаса p5-bayes: D1 (design), A1 (validate), K1 (estimate), K2 (present)."
 
 [[element]]
 id = "cell:cell-003:infra"
@@ -211,8 +211,8 @@ cell = 48
 cell_id = "cell-046"
 kind = "task"
 title = "7. Письменный вывод"
-status = "carry"
-step = "K3"
+status = "drop"
+reason = "записка владельцу — задание студента по rubrics/decide.md, эталона в /4 нет"
 note = "Задание 7: решение для продакта → K3 «Вывод для продакта и ответ коллеге»"
 
 [[element]]
@@ -221,8 +221,8 @@ cell = 48
 cell_id = "cell-046"
 kind = "rubric"
 title = "7. Письменный вывод"
-status = "carry"
-step = "K3"
+status = "drop"
+reason = "записка владельцу — задание студента по rubrics/decide.md, эталона в /4 нет"
 note = "рубрика письменного вывода (6 критериев) → K3"
 
 [[element]]

@@ -135,7 +135,7 @@ P1_REFS = {
 
 def test_refs_table_complete():
     refs = R.load_refs()
-    assert len(refs) == 31
+    assert len(refs) == 35      # PF-5-2: +4 id лекции 13
     assert {k: (refs[k]["lecture"], refs[k]["heading"]) for k in P1_REFS} == P1_REFS
     for rid in refs:
         assert R.re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", rid), rid

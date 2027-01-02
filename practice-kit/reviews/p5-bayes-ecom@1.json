@@ -1,0 +1,7 @@
+{
+  "schema": "practice-review/1",
+  "case": "p5-bayes-ecom",
+  "version": 1,
+  "reviewer": "AI-ревьюер (glm-5.4) — PASS после фикса D3 (ENV-54-fix): контрольная метрика из файла плана вошла в правило решения П6, вердикт тетради совпал с ключом (hold); подробно в reports/coder-ENV-54-fix.md; блоки стадии text перегенерированы под правило плана целиком (ENV-54-fix2, reports/coder-ENV-54-fix2.md); PF-5-2: каркас p5-bayes /4 — четыре шага D1→A1→K1→K2, тексты, canonical seed 1393",
+  "notebook_sha256": "3948a7502d7afe3430634fe68e6465770d11eb909f2f752f1d07c630744d7484"
+}

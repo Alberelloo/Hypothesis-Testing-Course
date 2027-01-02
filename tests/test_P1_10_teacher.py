@@ -789,7 +789,7 @@ def test_reg_refs_links(built):
     blocks = _blocks()
     all_blocks = "\n".join(str(v) for v in blocks.values())
     assert REF_IDS <= set(refs), sorted(REF_IDS - set(refs))
-    assert len(refs) == 31      # PF-00: 6 id П1 + 25 id для П2–П7
+    assert len(refs) == 35      # PF-00: 31 id + PF-5-2: 4 id лекции 13
     for rid in sorted(REF_IDS):
         assert f"{{{{ref.{rid}}}}}" in all_blocks, rid
     md = _markdown(built["nb"])

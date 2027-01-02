@@ -92,7 +92,7 @@ def test_i1_theory_on_place():
         assert refs_here <= set(refs), (bid, refs_here - set(refs))
     used = set().union(*FORMULA_BLOCKS.values())
     assert used == REF_IDS
-    assert len(refs) == 31
+    assert len(refs) == 35      # PF-5-2: +4 id лекции 13
 
 
 def test_i3_numbers_equal_truth(built):

@@ -134,3 +134,19 @@ heading = "Байесовский A/B-тест"
 [refs.bayes-vs-freq]            # П5: сравнение подходов
 lecture = "13"
 heading = "Сравнение байесовского и частотного A/B-тестирования"
+
+[refs.bayes-stat]               # П5: байесовская статистика
+lecture = "13"
+heading = "Байесовская статистика"
+
+[refs.bayes-conversions]         # П5: байесовский A/B на конверсиях
+lecture = "13"
+heading = "Байесовский A/B на конверсиях"
+
+[refs.bayes-priors]              # П5: разные приоры
+lecture = "13"
+heading = "Смотрим на разные приоры"
+
+[refs.bayes-mc-check]            # П5: сверка Монте-Карло с точным ответом
+lecture = "13"
+heading = "Шаг 4. Сверка с точным ответом"
