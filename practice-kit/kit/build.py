@@ -48,7 +48,8 @@ DOMAIN_SCHEMA = "practice-domain/1"
 MANIFEST_SCHEMA = "practice-kit-manifest/1"
 CASE_KEYS = frozenset(("schema", "id", "version", "title", "domain", "skeleton", "seed", "brief", "context",
                        "params", "data", "expect"))
-CASE_OPTIONAL = frozenset(("plan", "dgp"))     # P1-04: [plan]; P1-05: dgp — id генератора (нет = ecom-checkout/1)
+CASE_OPTIONAL = frozenset(("plan", "dgp", "seed_select"))   # P1-04: [plan]; P1-05: dgp — id генератора (нет = ecom-checkout/1);
+#                                                           PF-6-2: [[seed_select]] — отбор основного сида по наблюдаемым метрикам
 CONTEXT_KEYS = frozenset(("history", "change", "owner", "risk", "units", "if_primary_significant",
                           "if_primary_missed", "next_step_hold", "next_step_rollout"))
 CONTEXT_OPTIONAL = frozenset(("if_harm_detected", "if_harm_missed", "if_ni_failed", "if_ni_proven"))
@@ -284,6 +285,8 @@ def load_inputs(case_path):
         raise BuildError(f"{case_path}: expect — логические значения")
     if not isinstance(case["seed"], int) or case["seed"] < 0:
         raise BuildError(f"{case_path}: seed — целое неотрицательное")
+    if "seed_select" in case:
+        _check_seed_select(case["seed_select"], case_path.name)
 
     domain_path = KIT / "domains" / str(case["domain"]) / "domain.toml"
     if not domain_path.is_file():
@@ -306,6 +309,36 @@ def load_inputs(case_path):
     skel = _load_toml(skel_dir / "skeleton.toml")
     return {"case_path": case_path, "case": case, "domain_path": domain_path, "domain": domain,
             "skel_dir": skel_dir, "skel": skel}
+
+
+SEED_SELECT_KEYS = frozenset(("id", "metric", "lo", "hi"))
+SEED_SELECT_METRICS = frozenset(("p_naive_primary", "effect_naive_primary"))   # PF-6-2: observed наивного теста по строкам
+
+
+def _check_seed_select(rows, where):
+    """PF-6-2 (P6-01 §10.2): необязательная таблица `[[seed_select]]` — отбор основного сида по наблюдаемым метрикам.
+
+    Строка `{id, metric, lo, hi}`: id — непустая строка без повторов; metric — ключ `observed` истины из
+    SEED_SELECT_METRICS (DGP считает эти метрики только для кейсов с таблицей); lo, hi — числа, lo ≤ hi.
+    Таблица действует только на основной сид в `dgp.search_seed` (в tries — `select:<id>`); в устойчивость не входит.
+    """
+    if not isinstance(rows, list) or not rows:
+        raise BuildError(f"{where}: case.seed_select — непустая таблица {{id, metric, lo, hi}}")
+    ids = []
+    for i, row in enumerate(rows):
+        if not isinstance(row, dict):
+            raise BuildError(f"{where}: case.seed_select[{i}] — таблица {{id, metric, lo, hi}}")
+        _check_keys(row, SEED_SELECT_KEYS, f"{where}: case.seed_select[{i}]")
+        if not isinstance(row["id"], str) or not row["id"].strip():
+            raise BuildError(f"{where}: case.seed_select[{i}].id — непустая строка")
+        if row["metric"] not in SEED_SELECT_METRICS:
+            raise BuildError(f"{where}: case.seed_select[{i}].metric = {row['metric']!r} — не из {sorted(SEED_SELECT_METRICS)}")
+        if not all(isinstance(row[k], (int, float)) and not isinstance(row[k], bool) for k in ("lo", "hi")) \
+                or not row["lo"] <= row["hi"]:
+            raise BuildError(f"{where}: case.seed_select[{i}].lo/hi — числа, lo ≤ hi")
+        ids.append(row["id"])
+    if len(set(ids)) != len(ids):
+        raise BuildError(f"{where}: case.seed_select — id повторяются: {ids}")
 
 
 def declared_numbers(skel_dir):

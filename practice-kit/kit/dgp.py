@@ -239,6 +239,16 @@ def _truth(st, case, domain, seed):
         "srm_pvalue": srm_p, "share_b_hat": n_b / total,
         "effect_primary_daily": primary["effect"] * float(case["data"]["users_per_day"]),
     }
+    if case.get("seed_select"):
+        # PF-6-2 (P6-01 §10.2): наблюдаемые метрики наивного теста по строкам журнала — только для кейсов с таблицей
+        # `[[seed_select]]` (отбор основного сида по ним). Копия конверсии пользователя приписана каждой его сессии
+        # очищенного журнала (пользователи в обеих группах исключены, дубли строк удалены; группа события = назначению).
+        # truth.json кейсов без таблицы байт-в-байт прежний.
+        sess_a, sess_b = int(st["k"][in_a].sum()), int(st["k"][in_b].sum())
+        x_copy_a, x_copy_b = int(st["k"][in_a & conv].sum()), int(st["k"][in_b & conv].sum())
+        naive = tools.z_test_props(x_copy_a, sess_a, x_copy_b, sess_b, alpha)
+        observed.update({"n_sessions_a": sess_a, "n_sessions_b": sess_b, "x_copy_a": x_copy_a, "x_copy_b": x_copy_b,
+                         "effect_naive_primary": naive["effect"], "p_naive_primary": naive["p_value"]})
     verdict = {
         "primary_significant": bool(primary["p_value"] < alpha and primary["ci"][0] > 0.0),
         "guard_harm_detected": bool(harm["p_value"] < alpha),
@@ -411,10 +421,13 @@ def generate(seed, case, domain, requires=(), state=None):
 
 
 def search_seed(case, domain, requires=()):
-    """R3: сид — первый от `case.seed`, прошедший requires и P1–P8 и отбор основного сида (домен `[seed]`).
+    """R3: сид — первый от `case.seed`, прошедший requires и P1–P8 и отбор основного сида (домен `[seed]`, кейс `[[seed_select]]`).
 
     Возвращает `(seed | None, tries, state)`; история попыток уходит в манифест сборки. Отбор основного
     сида строже устойчивости: учебные числа не должны выглядеть выбросом (оценка близко к истине, SRM не у границы).
+    PF-6-2: строка `[[seed_select]]` `{id, metric, lo, hi}` кейса требует, чтобы наблюдаемая метрика `metric`
+    (ключ `observed` истины: `p_naive_primary`, `effect_naive_primary`) основного сида лежала в `[lo, hi]`;
+    невыполненная — `select:<id>` в `failed`. Только основного сида: в устойчивость (`stability`) не входит.
     """
     rules = domain["seed"]
     tries = []
@@ -429,6 +442,10 @@ def search_seed(case, domain, requires=()):
             bad.append("select:est_vs_truth_max_z")
         if truth["observed"]["srm_pvalue"] < float(rules["select_srm_pvalue_min"]):
             bad.append("select:srm_pvalue_low")
+        for sel in case.get("seed_select", []):
+            value = truth["observed"].get(sel["metric"])
+            if value is None or not _within(value, float(sel["lo"]), float(sel["hi"])):
+                bad.append(f"select:{sel['id']}")
         tries.append({"seed": seed, "ok": not bad, "failed": bad})
         if not bad:
             return seed, tries, st

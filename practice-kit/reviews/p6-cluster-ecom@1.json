@@ -1,0 +1,7 @@
+{
+  "schema": "practice-review/1",
+  "case": "p6-cluster-ecom",
+  "version": 1,
+  "reviewer": "AI-ревьюер (glm-5.4), ENV-54: PASS с замечаниями — сборка воспроизводима в Docker, ключ не утёк, проверки работают; числа без вывода и прочие замечания перечислены в reports/review-practices.md; PF-6-2: каркас p6-cluster /4 — четыре шага L1→A1→K1→K2, тексты, canonical seed 8296",
+  "notebook_sha256": "6a238f130afcf773c4d3b5b0952daff5783917ba9202f71dbb51b4bdfd3696b7"
+}
