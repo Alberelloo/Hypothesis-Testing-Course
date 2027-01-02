@@ -155,7 +155,7 @@ def check_04(built_site):
 def check_05():
  out=subprocess.check_output(['git','diff','--name-only',BASE_E,'--','env','practice-kit','figures','assets','README.md','docs','practice-kit/kit/refs.toml','STYLE-01.md'],cwd=ROOT).decode().splitlines(); assert out==[],out
  names=subprocess.check_output(['git','diff','--name-only',BASE_E],cwd=ROOT).decode().splitlines()
- allowed={REL,'IMPROVEMENT-BACKLOG.md','tests/l0201_registry.json','tests/p106_registry.json','tests/test_L02_02a.py','tests/test_L02_02b.py','tests/test_L02_02c.py','tests/test_L02_02d.py','tests/test_L02_02e.py','reports/coder-L02-02e.md','reports/tester-L02-02e.md','reports/coder-L02-02f.md','reports/tester-L02-02f.md','tests/test_P1_06.py','tests/test_P1_05_lecture.py','tests/test_P1_07_lecture.py','tests/test_AI_core_untouched.py'}|{f'tests/test_L02_01{s}.py' for s in 'abcdefgh'}|{f'tests/test_L02_02{s}.py' for s in 'abcdef'}
+ allowed={REL,'IMPROVEMENT-BACKLOG.md','tests/l0201_registry.json','tests/p106_registry.json','tests/test_L02_02a.py','tests/test_L02_02b.py','tests/test_L02_02c.py','tests/test_L02_02d.py','tests/test_L02_02e.py','reports/coder-L02-02e.md','reports/tester-L02-02e.md','reports/coder-L02-02f.md','reports/tester-L02-02f.md','tests/test_ENV06.py','tests/test_P1_06.py','tests/test_P1_05_lecture.py','tests/test_P1_07_lecture.py','tests/test_AI_core_untouched.py'}|{f'tests/test_L02_01{s}.py' for s in 'abcdefgh'}|{f'tests/test_L02_02{s}.py' for s in 'abcdef'}
  assert [f for f in names if f not in allowed and not f.startswith('specs/L02-02')]==[],names
  assert (ROOT/'reports/coder-L02-02f.md').exists()
 

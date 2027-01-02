@@ -5,18 +5,17 @@
 `a5e0209c` (`L02-02f: удаление b14-блока, реестры 119/changed 50 и адаптация стражей`).
 **Роль:** тестер-исполнитель; окончательный вердикт — за оркестратором GLM 5.4.
 
-## 0. Сводка и главный вопрос
+## 0. Сводка
 
 **Все INV-L02-02F-01…05 по production-содержимому подтверждены; дефектов ноутбука/реестров/сборки
-не найдено.** Но на интегрированном HEAD есть **одно новое падение вне списка baseline**:
+не найдено.** В первой проверке HEAD `a5e0209c` обнаружено новое падение вне baseline:
 `ENV06::test_ENV16_groups_consistent` — `assert 53 == 54` (жёстко зашитый агрегат общего числа групп
-чтения). В e (до f) ENV06 был 12 passed / 1 failed (только baseline `ENV22_solution_head`); после
-удаления b14-блока стало 11 passed / **2 failed**. Причина согласуется с замыслом f: удалены четыре
-подряд идущие code-ячейки b14 (`b14-func`, `b14-demo`, `b14-check`, `b14-plot`), составлявшие одну
-группу; общее число групп 54→53. Это не дефект контента f, но страж ENV06 не был адаптирован в f
-(и ENV06 не входит в разрешённые §1 файлы). **Нужно решение оркестратора:** разрешить точечную
-правку ожидания `total_groups` в ENV06 (54→53, проверив остальные группы/ячейки) либо считать это
-блокером приёмки f. Я не правил ENV06 (вне разрешённых файлов); фиксирую факт.
+чтения): удаление b14-блока (четыре подряд code-ячейки составляли одну группу) закономерно дало
+54→53 групп и 120→117 ячеек. **Доработка v1.8 (HEAD `295ba7b6`) это устранила:** изменены только
+`tests/test_ENV06.py` (`total_groups 54→53`, `total_cells 120→117`, комментарий) и
+`reports/coder-L02-02f.md`; на `295ba7b6` ENV06+ENV40 — **23 passed / 1 failed** (только baseline
+`ENV22_solution_head`), L02-контур — **71 passed** (после добавления `tests/test_ENV06.py` в allowed
+`test_L02_02f.py`, см. §6). Итог: открытых вопросов по f нет.
 
 **Тестовая обвязка f также требовала правок (сделаны тестером):**
 1. 14 boundary-тестов падали на чистом HEAD: `check_05` в `tests/test_L02_02f.py` не включал
@@ -40,8 +39,9 @@
 - P1_06 fast — **12 passed, 4 failed**, 18 deselected (baseline имена; L02-адаптации по §6.3 работают:
   new-cell-aware 119=173−55+1, суммы 353/1273, `ported` 31=24+7; `test_p106_ported_cells` зелёный).
 - Q17 target — **1 passed**.
-- ENV06 — **11 passed, 2 failed**: baseline `test_ENV22_solution_head` **+ новое** `test_ENV16_groups_consistent`
-  (`53 == 54`, см. выше). ENV01E — только давний F7 `.github/workflows/publish_versions.yml`.
+- ENV06+ENV40 (HEAD `295ba7b6`, v1.8) — **23 passed, 1 failed** (только baseline `test_ENV22_solution_head`);
+  первая проверка `a5e0209c` давала ENV06 11 passed/2 failed из-за необновлённого `ENV16_groups_consistent`
+  (53 == 54), устранено в v1.8. ENV01E — только давний F7 `.github/workflows/publish_versions.yml`.
 - `site/build_site.py` — rc 0 (**24 занятия, 501 слайд**); `env/build.py --check` — **24 из 24 ok**.
 
 **Независимо установлено:**
@@ -108,7 +108,9 @@
 | `pytest tests/test_AI_core_untouched.py -q --basetemp=\\?\...\bai` (`core.longpaths=true`) | 1 | **16 passed, 1 failed** `test_inv_1_core_bytes_equal_base`; 4.60 с |
 | `pytest tests/test_P1_06.py -q -m "not slow and not aggregator"` | 1 | **12 passed, 4 failed**, 18 deselected: `cells_registry` (03), `reading_model` (l03), `p106_p105_refs`, `practices_untouched`; 7.74 с |
 | `pytest tests/test_Q17.py -q -k cells_on_head_equal_q17_rev` | 0 | **1 passed, 16 deselected**; 6.25 с |
-| `pytest tests/test_ENV06.py -q` | 1 | **11 passed, 2 failed**: `test_ENV16_groups_consistent` (53 == 54 — **новое**, см. §0), `test_ENV22_solution_head` (baseline); 5.24 с |
+| `pytest tests/test_ENV06.py -q` (HEAD `a5e0209c`, до v1.8) | 1 | **11 passed, 2 failed**: `test_ENV16_groups_consistent` (53 == 54 — новое), `test_ENV22_solution_head` (baseline); 5.24 с |
+| `pytest tests/test_ENV06.py tests/test_ENV40.py -q` (HEAD `295ba7b6`, v1.8) | 1 | **23 passed, 1 failed** — только baseline `test_ENV22_solution_head`; 45.06 с (45.72 с wall) |
+| полный L02-контур после v1.8 и добавления `test_ENV06.py` в allowed | 0 | **71 passed**; 40.47 с (41.06 с wall) |
 | `pytest tests/test_ENV01.py -q -k diff_within_whitelist` | 1 | 1 failed, 22 deselected: только `.github/workflows/publish_versions.yml` (F7); 0.94 с |
 | `python site/build_site.py` | 0 | 24 занятия, **501 слайд**; l02 119/28; 4.21 с |
 | `python env/build.py --check` | 0 | «Итог: 24 из 24 ok»; 0.87 с |
@@ -193,17 +195,18 @@ Baseline-падения на main `b9eccc08`/PF-00 воспроизведены 
 (`ENV22_solution_head`; `ENV16_groups_consistent` на e проходил: в `site_out/L02-02e-tester/logs/ENV06.log`
 — 12 passed/1 failed); Q-group 207/14 / 204/17 long-path; ENV01E — только F7 workflow.
 
-В f: P1_07_teacher 35/1, AI-core 16/1, P1_06 12/4, Q17 target 1 passed, ENV01E только F7 — это
-baseline/OK. **Новое:** ENV06 `test_ENV16_groups_consistent` 53 != 54, отсутствовало в e; ожидаемо
-связано с удалением одной code-группы b14 (4 code-ячейки). Требуется решение оркестратора (см. §0);
-это не дефект ноутбука/реестров, но необновлённый агрегат ENV06.
+В f (HEAD `a5e0209c`): P1_07_teacher 35/1, AI-core 16/1, P1_06 12/4, Q17 target 1 passed, ENV01E
+только F7 — это baseline/OK. ENV06 `test_ENV16_groups_consistent` дал 53 != 54 (в e проходил); причина —
+удаление одной code-группы b14 (4 code-ячейки), не дефект ноутбука/реестров. Это устранено доработкой
+v1.8 (HEAD `295ba7b6`): ENV06+ENV40 — 23 passed/1 failed (только baseline ENV22), см. §6.
 
 ## 5. Замечания/ограничения
 
-1. **ENV06 groups (53 vs 54) — новое падение, не baseline.** В e было 12/1 (только ENV22); после f —
-   11/2 (+ENV16). Удаление четырёх подряд code-ячеек b14 закономерно снимает одну группу чтения.
-   ENV06 не входил в разрешённые к правке файлы; тестер его не менял. Оркестратору: разрешить
-   точечную адаптацию `total_groups` 54→53 (с проверкой состава) или вернуть на доработку.
+1. **ENV06 groups (53 vs 54) — новое падение на `a5e0209c`, устранено в v1.8 (`295ba7b6`).** В e было
+   12/1 (только ENV22); после f на `a5e0209c` — 11/2 (+ENV16). Удаление четырёх подряд code-ячеек b14
+   закономерно снимает одну группу чтения. Доработка изменила только `tests/test_ENV06.py`
+   (`total_groups 54→53`, `total_cells 120→117`, комментарий) и `reports/coder-L02-02f.md`; на
+   `295ba7b6` ENV06+ENV40 — 23 passed/1 failed (только baseline ENV22), L02 — 71 passed (см. §6).
 2. **Slides sha в f** `9f394375…2588` изменился vs e `f62e1925…c67b2` закономерно: удалён слайд
    `b14-func-md` (29→28), индексы `slides[].cells` сдвинуты; 28 слайдов/заголовки фактически совпали.
    `visible_sha` `50e67fe6…4f35` также фактический.
@@ -218,6 +221,25 @@ baseline/OK. **Новое:** ENV06 `test_ENV16_groups_consistent` 53 != 54, от
 6. Slow/fresh не запускались; Lectoria/Teacher/student не синхронизировались — это L02-02z; push не
    выполнялся. `IMPROVEMENT-BACKLOG.md` (M), `specs/L02-02*.md`, `reports/orchestrator-L02-02*.md` —
    чужие/оркестраторские, не коммитятся.
-7. **Рекомендация:** production-часть f принять (все INV подтверждены), но перед итоговым PASS
-   оркестратору решить вопрос нового падения ENV06 `ENV16_groups_consistent` (53 vs 54). Окончательный
-   вердикт — за оркестратором GLM 5.4.
+7. **Рекомендация:** production-часть f принять (все INV подтверждены); вопрос ENV06 `ENV16_groups_consistent`
+   закрыт доработкой v1.8 (см. §6). Окончательный вердикт — за оркестратором GLM 5.4.
+
+## 6. Доработка v1.8 (ENV06) — проверка на HEAD `295ba7b6`
+
+**Дифф `375315ae..295ba7b6`:** ровно два файла — `tests/test_ENV06.py` (+3/−2: обновлены
+`assert total_groups == 54` → `53`, `assert total_cells == 120` → `117`, добавлен комментарий
+L02-02f) и `reports/coder-L02-02f.md` (+4). Production-файлы, ноутбук, реестры, другие тесты не
+менялись.
+
+**Проверки на `295ba7b6`:**
+- `pytest tests/test_ENV06.py tests/test_ENV40.py -q` → **23 passed, 1 failed** (45.06 с; 45.72 с wall) — единственное падение baseline `test_ENV22_solution_head`; `test_ENV16_groups_consistent`
+  проходит с `53` группами / `117` ячейками.
+- Полный L02-контур (`02f+02e+02d+02c+02b+02a+01a…h`): после доработки v1.8 снова проявился
+  boundary-эффект — `tests/test_ENV06.py` теперь входит в `git diff 0a1403b1..HEAD`, но отсутствовал
+  в `allowed` `test_L02_02f.py`; первый прогон на `a5e0209c`+v1.8 дал 57 passed/14 failed (только
+  `test_*_05_boundaries`). Тестер добавил `tests/test_ENV06.py` в `allowed` `test_L02_02f.py` (без
+  ослабления проверок); после этого — **71 passed** (40.47 с; 41.06 с wall).
+- Иные проверки (P1, AI-core, P1_06, Q17, build/env, headless) на `295ba7b6` не перезапускались:
+  дифф v1.8 не затрагивает production/эти тесты; результаты на `a5e0209c` зафиксированы выше.
+- **Итог:** новых падений на `295ba7b6` нет; ENV06 — 12 passed/1 failed (23/1 вместе с ENV40), только
+  baseline `ENV22_solution_head`; L02 — 71 passed. Открытых вопросов по f нет.
