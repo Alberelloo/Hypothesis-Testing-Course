@@ -449,8 +449,8 @@ def test_l0107_07_execution_numbers_registries(l01_executed):
 
     REG = json.loads((TESTS / 'p106_registry.json').read_text(encoding='utf-8'))
     assert REG['lectures']['01']['after_cells'] == 72 and REG['lectures']['01']['only_removed'] == 23
-    assert sum(r['after_cells'] for r in REG['lectures'].values()) == 1282
-    assert sum(r['only_removed'] for r in REG['lectures'].values()) == 343
+    assert sum(r['after_cells'] for r in REG['lectures'].values()) == 1273
+    assert sum(r['only_removed'] for r in REG['lectures'].values()) == 353
     lreg = json.loads((TESTS / 'l0104_registry.json').read_text(encoding='utf-8'))
     assert len(lreg['cells']) == 72 and lreg['ported_outputs']['rWVQEMQKDMKY']['i'] == 29
     assert lreg['ported_outputs']['rWVQEMQKDMKY']['base_i'] == 31

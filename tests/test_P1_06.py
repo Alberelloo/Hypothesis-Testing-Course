@@ -254,7 +254,7 @@ def test_p106_numcheck_unchanged():
 # ---------------------------------------------------------------- I7–I10: чтение, env, assets
 
 def test_p106_reading_model_identical(built_site):
-    """I7: видимая последовательность ячеек чтения (source) идентична до/после; слайдов в логе — 503."""
+    """I7: видимая последовательность ячеек чтения (source) идентична до/после; слайдов в логе — 501."""
     assert built_site.proc.returncode == 0, built_site.proc.stderr[-2000:]
     data_dir = built_site.out / "env" / "data"
     total = 0
@@ -267,8 +267,8 @@ def test_p106_reading_model_identical(built_site):
             h.update(c["source"].encode("utf-8") + b"\x00")
         assert h.hexdigest() == exp["visible_sha256"], slug
         total += len(d["slides"])
-    assert total == 382 and REG["reading"]["total_slides"] == 503
-    assert "slides 503" in built_site.proc.stdout
+    assert total == 380 and REG["reading"]["total_slides"] == 501
+    assert "slides 501" in built_site.proc.stdout
 
 
 def test_p106_env_no_presentation():
@@ -450,7 +450,7 @@ def test_p106_guardian_rebased():
 def test_p106_builds(built_site, tmp_path):
     """I17: site/build_site.py rc 0; env/build.py --check 24/24; build_versions rc 0 без figures."""
     assert built_site.proc.returncode == 0, built_site.proc.stderr[-2000:]
-    assert "slides 503" in built_site.proc.stdout
+    assert "slides 501" in built_site.proc.stdout
     r = subprocess.run([sys.executable, "env/build.py", "--check", "--root", str(ROOT),
                         "--out", str(built_site.out)], cwd=ROOT, capture_output=True, text=True,
                        encoding="utf-8")

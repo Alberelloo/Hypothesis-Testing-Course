@@ -624,7 +624,7 @@ def test_l0106_06_attach_frames_extra_variants(tmp_path, monkeypatch, case):
 
 def test_l0106_06_built_site_and_headless(built_site):
     assert built_site.proc.returncode == 0, built_site.proc.stderr[-2000:]
-    assert 'slides 503' in built_site.proc.stdout
+    assert 'slides 501' in built_site.proc.stdout
     data_dir = built_site.out / 'env' / 'data'
     d = json.loads((data_dir / 'l01.json').read_text(encoding='utf-8'))
     assert len(d['cells']) == 72 and len(d['slides']) == 21
@@ -719,6 +719,6 @@ def test_l0106_07_execution_numbers_registries_guards(l01_executed):
     mutated = json.loads(json.dumps(nb))
     mutated['cells'][5]['source'] = ''.join(mutated['cells'][5]['source']) + '!'
     assert ai.l0104_problems(mutated) != []
-    assert sum(r['after_cells'] for r in REG['lectures'].values()) == 1282
-    assert sum(r['only_removed'] for r in REG['lectures'].values()) == 343
+    assert sum(r['after_cells'] for r in REG['lectures'].values()) == 1273
+    assert sum(r['only_removed'] for r in REG['lectures'].values()) == 353
     assert not list(ROOT.glob('1. */*/figures')) and not list(ROOT.glob('1. */*/course_viz'))

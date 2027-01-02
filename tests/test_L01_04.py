@@ -231,10 +231,10 @@ def test_l0104_07_execution_and_rebased_guards(l01_executed):
     REG = json.loads((TESTS / 'p106_registry.json').read_text(encoding='utf-8'))
     assert REG['lectures']['01']['after_cells'] == 72
     assert REG['lectures']['01']['only_removed'] == 23
-    assert sum(r['after_cells'] for r in REG['lectures'].values()) == 1282
-    assert sum(r['only_removed'] for r in REG['lectures'].values()) == 343
+    assert sum(r['after_cells'] for r in REG['lectures'].values()) == 1273
+    assert sum(r['only_removed'] for r in REG['lectures'].values()) == 353
     p106_src = (TESTS / 'test_P1_06.py').read_text(encoding='utf-8')
-    assert '== 343' in p106_src and '== 1282' in p106_src
+    assert '== 353' in p106_src and '== 1273' in p106_src
 
     reg = json.loads((TESTS / 'l0104_registry.json').read_text(encoding='utf-8'))
     assert reg['lesson'] == '01' and len(reg['cells']) == 72

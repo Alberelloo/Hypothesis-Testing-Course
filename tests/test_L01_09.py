@@ -147,15 +147,15 @@ def test_l0109_03_registries_and_env01():
     REG = json.loads((TESTS / 'p106_registry.json').read_text(encoding='utf-8'))
     l01 = REG['lectures']['01']
     assert l01['after_cells'] == 72 and l01['only_removed'] == 23
-    assert sum(r['after_cells'] for r in REG['lectures'].values()) == 1282
-    assert sum(r['only_removed'] for r in REG['lectures'].values()) == 343
+    assert sum(r['after_cells'] for r in REG['lectures'].values()) == 1273
+    assert sum(r['only_removed'] for r in REG['lectures'].values()) == 353
     assert 53 in l01['changed'] and 55 in l01['changed']
     import hashlib
     for i in (53, 55):
         assert l01['cells'][i]['sha256'] == hashlib.sha256(_src(cells[i]).encode('utf-8')).hexdigest(), i
     assert REG['reading']['lectures']['l01']['visible'] == 72
     assert REG['reading']['all']['l01']['visible'] == 72
-    assert REG['reading']['total_visible'] == 1753 and REG['reading']['total_slides'] == 503
+    assert REG['reading']['total_visible'] == 1744 and REG['reading']['total_slides'] == 501
     assert REG['reading']['lectures']['l01']['slides'] == 21
     lreg = json.loads((TESTS / 'l0104_registry.json').read_text(encoding='utf-8'))
     assert len(lreg['cells']) == 72
@@ -164,7 +164,7 @@ def test_l0109_03_registries_and_env01():
     assert lreg['ported_outputs']['rWVQEMQKDMKY']['i'] == 29
     assert lreg['ported_outputs']['rWVQEMQKDMKY']['base_i'] == 31
     p106 = (TESTS / 'test_P1_06.py').read_text(encoding='utf-8')
-    assert '== 1282' in p106 and '== 343' in p106
+    assert '== 1273' in p106 and '== 353' in p106
     env01 = (TESTS / 'test_ENV01.py').read_text(encoding='utf-8')
     assert '^specs/L01-09.*\\.md$' in env01 and '^tests/test_L01_09.*\\.py$' in env01
     sys.path.insert(0, str(TESTS))

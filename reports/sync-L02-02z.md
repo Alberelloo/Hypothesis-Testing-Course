@@ -24,3 +24,7 @@
 
 - HTC main: ff-only на `l02-02-integration`; `git status --porcelain` содержит только чужой незакоммиченный `specs/P3-01.md` (не наш; не коммитился/не менялся). Teacher main и student main: status clean.
 - Push не выполнялся ни в одном репозитории; force/rebase не применялись. Старые worktree/ветки `l02-01-*` сохранены.
+
+## Доработка v1.5 (test-only; синхронизация и Lectoria без изменений)
+
+Integration обновлён merge `main` `b3874b4faa478182e86e253a1dfcf94fbe679418` (merge `8f5badea`); production/lecture/README/l02.json не менялись, поэтому Teacher `1a912286…`, student `74fe516e…`, sha lecture `b27c81e8…158` и README `25d43077…56201`, Lectoria HTTP sha `2fceb5ec…c5e4` и `LECTORIA_CHECK: OK` остаются в силе. Push не выполнялся; main HTC не ff-ился (остаётся `b3874b4f`), закрывающий ff/acceptance — за оркестратором.

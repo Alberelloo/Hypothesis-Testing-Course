@@ -54,6 +54,7 @@ P107_CELLS = {
     ("02", "PsZii5EdGQID"): "e1b8f21fbbd566886eec74eff9edc35dd0c06f32943a7bd67ac0af41371a1de3",
     ("02", "l02-delta-method"): "ea2d66d39af9bd3e2c1189b9459975ed4cdc973e33f7c27955b3ca960c9fbdf7",
 }
+README02_TARGET_SHA256 = "25d43077408902251a8f90792779aba20a95f49f9e8b4705d69888e269a56201"
 
 # L01-04 (specs/L01-04.md §6.E.5): зарегистрированный слой l01 — все 71 ячейка финального ноутбука
 # (id, type, sha256 source, sha256 канонических metadata) и метаданные ноутбука без cells.
@@ -330,8 +331,17 @@ def core_files_errors(base: str, head: Path, keys=CORE_KEYS) -> list[str]:
                 errors.append(f"{key}: файл удалён: {path}")
             elif path in notebooks:
                 errors += _notebook_errors(base, head, key, path)
-            elif _blob_oid(_head_bytes(head, path)) != oid:
-                errors.append(f"{key}: файл изменён: {path}")
+            else:
+                data = _head_bytes(head, path)
+                if _blob_oid(data) != oid:
+                    readme02_ok = (
+                        key == "02"
+                        and path == f"{folder}/README.md"
+                        and len(data) == 7496
+                        and hashlib.sha256(data).hexdigest() == README02_TARGET_SHA256
+                    )
+                    if not readme02_ok:
+                        errors.append(f"{key}: файл изменён: {path}")
         for path in head_files:
             if path not in base_files:
                 errors.append(f"{key}: новый файл: {path}")
@@ -585,6 +595,12 @@ def test_neg_p107_layer_detectors(base, tmp_path):
 
     # чистая копия дерева — зелёная (слой её принимает)
     assert core_files_errors(base, copy_l02("clean"), ["02"]) == []
+
+    # L02-02z: README02 с target sha допустим, но изменённый README — негатив
+    r = copy_l02("readme")
+    with (r / folder / "README.md").open("ab") as fh:
+        fh.write(b"\n")
+    assert any("файл изменён" in e and "README.md" in e for e in core_files_errors(base, r, ["02"]))
 
     # изменённый символ в зарегистрированной ячейке — уже не зарегистрированное состояние
     r = copy_l02("cell17")
