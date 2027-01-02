@@ -51,8 +51,8 @@ BASE = "959e04f7a114e5cdd24a4def99fdd294bef4a5c2"   # P1-06, волна 1 (ADR 0
 P107_TASK = "P1-07-0"
 P107_BASE = "9b1b2d990f52f86a0110276706f5ea1aa3ec14c6"
 P107_CELLS = {
-    ("02", "PsZii5EdGQID"): "f10b8aa03556a3b7b191b750c7152bfe77e73af5c62801645deef44173a9b2ae",
-    ("02", "l02-delta-method"): "9553a1f731b135db85469ff9e729da68ca163b2d1b9454a51e0b95488dd284ae",
+    ("02", "PsZii5EdGQID"): "e1b8f21fbbd566886eec74eff9edc35dd0c06f32943a7bd67ac0af41371a1de3",
+    ("02", "l02-delta-method"): "ea2d66d39af9bd3e2c1189b9459975ed4cdc973e33f7c27955b3ca960c9fbdf7",
 }
 
 # L01-04 (specs/L01-04.md §6.E.5): зарегистрированный слой l01 — все 71 ячейка финального ноутбука
@@ -549,7 +549,7 @@ def test_p107_layer_is_registered_and_live(base):
     rel = f"{_folder(base, '02')}/lecture.ipynb"
     now = _head_nb(REPO, rel)
     was = json.loads(_git("show", f"{P107_BASE}:{rel}").decode("utf-8"))
-    assert len(now["cells"]) == len(was["cells"]) == 128
+    assert len(now["cells"]) == 119 and len(was["cells"]) == 128
     assert {k: v for k, v in now.items() if k != "cells"} == {k: v for k, v in was.items() if k != "cells"}
     # L02-01a: зарегистрированный слой l02 принимается через l0201_registry; жёсткое changed==[17,32]
     # заменено точным совпадением с реестром (защищённые SHA и ячейки 17/32 проверяются ниже).
@@ -588,7 +588,7 @@ def test_neg_p107_layer_detectors(base, tmp_path):
 
     # изменённый символ в зарегистрированной ячейке — уже не зарегистрированное состояние
     r = copy_l02("cell17")
-    mutate(r, 17, lambda c: c["source"].append("x"))
+    mutate(r, 17, lambda c: c.__setitem__("source", (c["source"] if isinstance(c["source"], str) else "".join(c["source"])) + "x"))
     assert any("source изменён вне чисел" in e for e in core_files_errors(base, r, ["02"]))
 
     # metadata зарегистрированной ячейки — красная
@@ -600,7 +600,7 @@ def test_neg_p107_layer_detectors(base, tmp_path):
     r = copy_l02("other-md")
     other = next(i for i, c in enumerate(_head_nb(REPO, rel)["cells"])
                  if c["cell_type"] == "markdown" and i not in (17, 32))
-    mutate(r, other, lambda c: c["source"].append("лишнее слово"))
+    mutate(r, other, lambda c: c.__setitem__("source", (c["source"] if isinstance(c["source"], str) else "".join(c["source"])) + "лишнее слово"))
     assert any("source изменён вне чисел" in e for e in core_files_errors(base, r, ["02"]))
 
     # code-ячейка л02 — по-прежнему только строка SEED / явный сид

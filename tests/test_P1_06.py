@@ -160,7 +160,12 @@ def test_p106_cells_registry():
     for num in NUMS:
         r = REG["lectures"][num]
         cells = _nb(num)["cells"]
-        assert len(cells) == r["after_cells"] == r["before_cells"] - r["only_removed"], num
+        if num == "02":
+            new_ids = [c["id"] for c in r["cells"] if c.get("before_sha256") is None]
+            assert new_ids == ["mde-effect-takeaway"], new_ids
+            assert len(cells) == r["after_cells"] == r["before_cells"] - r["only_removed"] + len(new_ids), num
+        else:
+            assert len(cells) == r["after_cells"] == r["before_cells"] - r["only_removed"], num
         assert r["changed"] == [i for i, c in enumerate(r["cells"]) if c["changed"]], num
         for i, (c, rec) in enumerate(zip(cells, r["cells"])):
             assert _cid(c) == rec["id"], (num, i)
@@ -170,8 +175,8 @@ def test_p106_cells_registry():
                 assert rec["sha256"] == rec["before_sha256"], (num, i, _cid(c))
         assert r["slideshow_after"] == 0
     assert sum(r["before_cells"] for r in REG["lectures"].values()) == 1625
-    assert sum(r["only_removed"] for r in REG["lectures"].values()) == 343  # L01-08: сплит [56] → +2 ячейки, −2 удалённых относительно базы
-    assert sum(r["after_cells"] for r in REG["lectures"].values()) == 1282  # L01-08: 70 + 2 ячейки split (72 ячейки l01)
+    assert sum(r["only_removed"] for r in REG["lectures"].values()) == 353  # L01-08: сплит [56] → +2 ячейки, −2 удалённых относительно базы
+    assert sum(r["after_cells"] for r in REG["lectures"].values()) == 1273  # L01-08: 70 + 2 ячейки split (72 ячейки l01)
     assert sum(r["slideshow_before"] for r in REG["lectures"].values()) == 587
     assert sum(r["slideshow_nononly"] for r in REG["lectures"].values()) == 244
 
@@ -317,9 +322,9 @@ def test_p106_ported_cells():
     """I11: 33 перенесённые ячейки (25 cv.color + 8 cv.archetypes): нет cv; выводы как в базе
     (kinds, stream/text побайтно, image/png там же, где был); 2 ячейки без выводов остались без них."""
     ported = REG["ported"]
-    assert len(ported) == 33
-    assert sum(p["kind"] == "color" for p in ported) == 25
-    assert sum(p["kind"] == "archetype" for p in ported) == 8
+    assert len(ported) == 31
+    assert sum(p["kind"] == "color" for p in ported) == 24
+    assert sum(p["kind"] == "archetype" for p in ported) == 7
     for num in NUMS:
         for c in _nb(num)["cells"]:
             src = _src(c)

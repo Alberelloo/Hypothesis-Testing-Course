@@ -466,6 +466,7 @@ def build_lesson_data(nb, lesson, practice_info=None):
     cells = []
     for i, cell in enumerate(nb['cells']):
         tags = (cell.get('metadata') or {}).get('tags') or []
+        toc = (cell.get('metadata') or {}).get('toc', True)
         role = roles[i]
         d = {
             'i': i,
@@ -486,6 +487,8 @@ def build_lesson_data(nb, lesson, practice_info=None):
             d['run'] = runs[i] or 'auto'
             d['group'] = group_of.get(i)
             d['exec_blocked'] = _exec_blocked(''.join(cell.get('source', [])))
+        if toc is False:
+            d['toc'] = False
         if role not in ('notes', 'skip'):
             d['source'] = ''.join(cell.get('source', []))
             d['outputs'] = outputs[i]

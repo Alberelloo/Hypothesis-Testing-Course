@@ -112,8 +112,9 @@ def test_ENV16_groups_consistent(built_site):
     # VIS-30: схемы fig-pyramid/fig-randomization 02 и 2 code-схемы 01 (vis26-01-fig-ci/tboot) стали slides-only
     # (role skip) и ушли из чтения — группы [11,12] (02) и g1/g2 (01) исчезли, бывшая g2 02 сдвинулась на +17
     # клонов → g1 [131,132,133]. Групп 54 / ячеек 120 (57−3 / 126−6).
-    assert total_groups == 54
-    assert total_cells == 120
+    # L02-02f: удалён b14-блок (6 ячеек, в т.ч. code-схемы/группы чтения) — групп 53 / ячеек 117.
+    assert total_groups == 53
+    assert total_cells == 117
 
 
 def test_ENV16_groups_synthetic():

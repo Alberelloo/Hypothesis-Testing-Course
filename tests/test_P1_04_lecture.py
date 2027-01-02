@@ -17,7 +17,7 @@ NB = (ROOT / "1. Дизайн и анализ экспериментов"
       / "02. Введение в тестирование гипотез и дизайн AB" / "lecture.ipynb")
 CID = "l02-delta-method"
 ANCHOR = "gM_Ap0KwRdda"
-SHA256 = "9553a1f731b135db85469ff9e729da68ca163b2d1b9454a51e0b95488dd284ae"   # состояние P1-07-0
+SHA256 = "ea2d66d39af9bd3e2c1189b9459975ed4cdc973e33f7c27955b3ca960c9fbdf7"   # состояние P1-07-0
 
 
 def _src(cell):
@@ -49,7 +49,7 @@ def test_p104_lecture_block():
     i = ids.index(CID)
     assert i == ids.index(ANCHOR) + 1, "блок должен стоять сразу после ячейки про ratio-метрики"
     assert cell["cell_type"] == "markdown"
-    assert cell.get("id") == CID and (cell.get("metadata") or {}) == {"id": CID}
+    assert cell.get("id") == CID and (cell.get("metadata") or {}) == {"id": CID, "toc": False}  # L02-02d: metadata.toc=false
     assert set(cell) == {"cell_type", "id", "metadata", "source"}   # без execution_count, outputs, slideshow
     assert "execution_count" not in cell and "outputs" not in cell
     assert hashlib.sha256(_src(cell).encode("utf-8")).hexdigest() == SHA256
@@ -65,7 +65,7 @@ def test_p104_lecture_block():
     assert "\n\n</details>" in src, "перед </details> нужна пустая строка"
     assert "metadata" not in src and "slideshow" not in src
     for anchor in ("**Задача.**", "**Шаг 2. Градиент (разложение Тейлора).**", "#### Таблица «Когда какой метод»",
-                   "#### Где ошибаются", "#### Условия применимости и проверка", "**Рецепт.**"):
+                   "#### Условия применимости и проверка", "**Рецепт.**"):
         assert anchor in src, anchor
 
 

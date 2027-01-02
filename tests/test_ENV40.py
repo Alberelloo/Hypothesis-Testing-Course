@@ -104,6 +104,8 @@ def toc_entries(data, practice):
     for cell in data["cells"]:
         if cell.get("role") in ("notes", "skip") or cell.get("type") != "markdown":
             continue
+        if cell.get("toc") is False:
+            continue
         if practice and (cell.get("prole") in SOLUTION_ROLES or cell.get("solution")):
             continue
         h = heading_of(cell.get("source") or "")
@@ -173,6 +175,7 @@ def test_b_depth_follows_structure_without_gaps(built_site):
     for item, data in lessons:
         practice = item.get("practice")
         visible = [c for c in data["cells"] if c.get("role") not in ("notes", "skip") and c.get("type") == "markdown"
+                   and c.get("toc") is not False
                    and not (practice and (c.get("prole") in SOLUTION_ROLES or c.get("solution")))]
         new = toc_entries(data, practice)
         old_toc = [c["i"] for c in visible if heading_first_line(c.get("source") or "")]
@@ -257,6 +260,7 @@ def test_read_js_builds_toc_by_scan_and_relative_depth():
     assert "for (let k = 0; k < lines.length; k += 1)" in heading
     assert "FENCE_LINE.exec(line)" in heading and "MATH_LINE.test(line)" in heading
     assert "if (practice && practiceSolutionCell(cell)) continue;" in build
+    assert "if (cell.toc === false) continue;" in build
     assert "if (h) entries.push({ i, level: h.level, text: h.text, line: h.line });" in build
     assert "const depths = relativeDepths(entries.map((e) => e.level));" in build
     assert "a.className = 'toc-l' + Math.min(depth, TOC_MAX_DEPTH);" in build
