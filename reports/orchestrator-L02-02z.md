@@ -7,9 +7,7 @@
 `74fe516ecd26b07f6ef36b2ce49d8a52cd15f0e3da016c015103b2ffd46e0f78`.
 **Вердикт: L02-02z — ПРИНЯТО (PASS), accepted/done; L02-02 — DONE/PASS (закрыта).** Все слои
 L02-02a–f и z — accepted/done (PASS). Закрывающий docs-коммит `L02-02z: ...` создан поверх
-`1b790d88` (merge main `afca4d82`; до него `ebce506e`) в integration-ветке; main переведён ff-only на этот HEAD (без push); итоговый SHA main
-— см. `git log -1 --oneline main`/`reports/acceptance-L02-02z.md`; проверенное production-содержимое
-и SHA файлов совпадают с `ebce506e`/main. Коммитов сверх разрешённых нет; push не выполнялся.
+`1b790d88` (merge main `afca4d82`; до него `ebce506e`) в integration-ветке; main переведён ff-only на `2ea5704b` (без push). **После контрольной проверки ведущего выявлен и исправлен boundary-дефект тестовой обвязки** (см. §9): исправляющий коммит `L02-02z: ...` создан поверх `2ea5704b`; итоговый main — этот коммит (фактический SHA — `git log -1 main`/ответ оркестратора); production-файлы и SHA файлов не менялись и совпадают с `ebce506e`/main. Коммитов сверх разрешённых нет; push не выполнялся.
 
 ## 1. Коммиты L02-02
 
@@ -214,3 +212,11 @@ ported31=24+7/numcheck13**; restored texts/cuts/removals и README02 выпол�
 Direct-customer исключения сохранены: old [46]/cell-47 overflow 994/906 (вместе с cell-32
 955/874), [46] old-verbatim с habr, STYLE-01 не переписывался. Открытых блокирующих вопросов нет;
 ограничения — §7 (slow/fresh не полностью, внешние инстансы/push не проверялись).
+
+## 9. Пост-приёмочное исправление boundary-обвязки (контроль ведущего)
+
+- **Факт на `2ea5704b`:** контрольная проверка ведущего дала **14 failed / 68 passed** — падали boundary-тесты `test_L02_*_05_boundaries*`; остальные 68 тестов и не-boundary проверки зелёные, build 24/501 и env 24/24 прошли, Lectoria sha совпал. Причина — ошибка порядка приёмки/тестовой обвязки (не production): в `tests/test_L02_02f.py::check_05` (строка 159, множество `allowed`) были перечислены coder/sync/tester-z и `orchestrator-L02-02a…f`, но отсутствовали новые отслеживаемые отчёты закрытия `reports/orchestrator-L02-02z.md` и `reports/acceptance-L02-02z.md`, появившиеся в closing-коммите; `git diff --name-only BASE_E` видит их как лишние. Оркестратор воспроизвёл на одном boundary: `AssertionError … Left contains 2 more items, first extra item: 'reports/acceptance-L02-02z.md'`.
+- **Исправление:** в `allowed` функции `check_05` добавлены **ровно два пути** — `'reports/orchestrator-L02-02z.md'`, `'reports/acceptance-L02-02z.md'` (рядом с `reports/tester-L02-02z.md`); других путей не добавлялось, проверки/негативы не ослаблялись, production (ноутбук/README02/реестры/env/practice-kit) не менялся. Остальные финальные docs-файлы уже были покрыты: `docs/PROGRESS.md` — явно, `specs/L02-02*.md` — префиксом `specs/L02-02`, `IMPROVEMENT-BACKLOG.md`/`l0201`/`p106`/тесты L01/AI-core/P1_06/ENV06/L02 — в `allowed`/`main_changed`; лишних путей, кроме этих двух, не было.
+- **Логи после исправления (рабочее дерево integration на базе `2ea5704b` + test-only fix):** точечный boundary-прогон `test_L02_02f_05_boundaries`, `test_L02_02e_05_boundaries`, `test_L02_02a_05_boundaries` → **3 passed in 0.54s**; полный целевой контур `pytest tests/test_L02_02f.py … 02a.py tests/test_L02_01a…h.py tests/test_P1_04_lecture.py tests/test_P1_05_lecture.py tests/test_P1_07_lecture.py -q` → **82 passed in 42.14s** (L02 **71 passed** + P1_04/05/07_lecture **11 passed**; все boundary-обёртки 02a–02f зелёные). Production не менялся, поэтому build/env/Lectoria остаются подтверждёнными: build **24/501**, env **24/24**, Lectoria HTTP sha **2fceb5ec…c5e4** = local build, headless `LECTORIA_CHECK: OK` (дополнительно проверено после ff — см. ответ/лог).
+- **Закрытие:** исправление закоммичено отдельным коммитом `L02-02z: ...` (только `tests/test_L02_02f.py`, `reports/orchestrator-L02-02z.md`, `reports/acceptance-L02-02z.md`, `docs/PROGRESS.md`) поверх `2ea5704b`, без amend/force/rebase; main переведён **ff-only** на этот HEAD (без push), main и integration clean. **Вердикт не меняется: L02-02z — PASS; L02-02 — DONE/PASS (закрыта).**
+

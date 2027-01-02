@@ -105,3 +105,18 @@ Teacher/student main-worktree README при autocrlf может быть CRLF в
 
 **Подпись:** оркестратор GLM 5.4, 2027-01-02. **Статусы:** L02-02a–f — accepted/done (PASS);
 L02-02z — accepted/done (PASS); **L02-02 — done/PASS, закрыта.**
+
+## 7. Пост-приёмочное исправление boundary-allowed (2027-01-02; PASS сохранён)
+
+Контроль ведущего на `2ea5704b` выявил **14 failed / 68 passed**: падали только boundary-тесты
+`test_L02_*_05_boundaries*` из-за отсутствия двух новых отчётов закрытия в `allowed`
+(`tests/test_L02_02f.py::check_05`, строка 159). Это дефект тестовой обвязки/порядка приёмки, не
+production и не содержание L02-02. Исправление test-only: в `allowed` добавлены ровно
+`reports/orchestrator-L02-02z.md` и `reports/acceptance-L02-02z.md`; других расширений/ослаблений
+нет. После исправления: boundary-прогон 3 passed in 0.54s; полный L02+P1 — **82 passed in 42.14s**
+(L02 71 + P1_04/05/07_lecture 11), все boundary зелёные. Build 24/501, env 24/24, Lectoria
+2fceb5ec…c5e4/`LECTORIA_CHECK: OK` не затронуты (production не менялся). Исправляющий коммит
+`L02-02z: ...` создан поверх `2ea5704b` без amend/force/rebase; main переведён ff-only на новый
+HEAD (без push), main/integration clean. **Статус: L02-02z — accepted/done (PASS); L02-02 —
+DONE/PASS (закрыта).** Фактический финальный SHA main — `git log -1 main`/ответ оркестратора.
+
